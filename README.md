@@ -26,7 +26,7 @@ and asked for it to keep the Arnold name.
   screenshots. Workbench presets with ToolTypes. Per-game key remap (`REMAP=RSHIFT:M`; a
   remapped key gives only its new key, so Right Shift then no longer works as Shift), with a
   key-map editor and presets in the Controls menu.
-- Joystick in port 2, two-button and CD32 pads, keyboard as joystick (joy keys mode 3: X / Space
+- Joystick in port 2 (and port 1 for a second player), two-button and CD32 pads, keyboard as joystick (joy keys mode 3: X / Space
   are fire 1, for R-Type's beam).
 - RTG screen (experimental, `RTG`): on an RTG board with an 8-bit mode (the PiStorm's VideoCore,
   WinUAE's uaegfx) the emulation and the menu show on an RTG screen instead of AGA, with optional
@@ -35,6 +35,12 @@ and asked for it to keep the Arnold name.
   menu cycles the scanline options. Frames are written just after the display's vertical blank, so
   there is no tearing (`RTGVBL=0` for the old immediate writes). Off by default: the AGA screen is
   unchanged.
+- Big RTG menu (2.2): on a 1080p or 720p RTG output the menu opens at 1920x1080 or 1280x720 with
+  whole-number scaling, so text and pictures stay sharp (`BIGMENU=0` for the classic menu).
+- RTG screen mode for play (2.2): Display > RTG mode > Pick mode... or `RTGMODE=AUTO|<w>x<h>|$<ModeID>`;
+  Save Prefs keeps it.
+- Two players (2.2): Pad 2 reads a joystick or pad in Amiga port 1 as the CPC's second joystick
+  (`PAD2=NONE|JOYSTICK|CD32|KTRL`).
 - Game settings database (`Games.db` in the drawer): settings for known games (wide, full height,
   key remap, joy keys), found by the CRC-32 of the cartridge, disk or tape; a game's own
   Save for game settings always win.

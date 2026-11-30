@@ -343,6 +343,30 @@ int rtg_x_modes(RtgModeInfo *m, int max)
 	return n;
 }
 
+#ifndef NO_RTGMODE   /* Arnold's copy only: NO_RTGMODE leaves the mode choice out (= 2.1.1's rtgfw.o) */
+/* keep the libraries open across many mode calls (the requester's filter runs once per mode) */
+static int lib_hold;
+int rtg_x_hold(int on)
+{
+	if (on) {
+		if (!R.libs_open) { if (libs_open() != RTG_OK) return 0; lib_hold = 1; }
+		return 1;
+	}
+	if (lib_hold && R.libs_open && !R.open) libs_close();
+	lib_hold = 0;
+	return 1;
+}
+
+int rtg_x_mode_info(uint32_t id, RtgModeInfo *m)
+{
+	int ok, opened = 0;
+	if (!R.libs_open) { if (libs_open() != RTG_OK) return 0; opened = 1; }
+	ok = mode_info(id, m);
+	if (opened && !R.open) libs_close();
+	return ok;
+}
+#endif
+
 int32_t rtg_query(RTG_REG(RtgCaps *, caps, a0))
 {
 	RtgModeInfo mi;
@@ -1218,7 +1242,7 @@ static void vt_wait_until(u64 t)
 static u64 us_ticks(ULONG us) { return ((u64)us * R.efreq + 500000) / 1000000; }
 
 /* The anchor pan: returns the E-clock at the blank start.
- * rtg17 (4 Nov 2026), John's black frame flash with the lock and HDMI sound:
+ * rtg17 (4 Nov 2026), z00p's black frame flash with the lock and HDMI sound:
  * the anchor panned to page 1 (the surround colour, black) and straight back,
  * and now and then the pan back missed the blank (measured: 0-2 per 45 s,
  * each a 20 ms wait), so page 1 was on the screen for a whole refresh. Forbid

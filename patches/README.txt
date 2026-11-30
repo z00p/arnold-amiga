@@ -1,6 +1,6 @@
-Arnold for Amiga 2.1.1 - patch set and Amiga build
-===================================================
-21 November 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
+Arnold for Amiga 2.2 - patch set and Amiga build
+================================================
+30 November 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
 
 This package holds the changes made to Arnold while porting it to 68k AmigaOS 3.x (AGA),
 as patches against the upstream source, plus a ready-to-run Amiga build.
@@ -249,6 +249,12 @@ Monitor and tape:
        (the VSYNC bit, keyboard and joystick, tape, the sound chip) now are too: a
        game polling the VSYNC bit saw it 4 NOPs late before.
 
+2.2 (Amiga host only): the core patches are 2.1.1's. 0049 (rtgfw) adds the RTG screen mode
+choice (src/rtg_mode.c from rtg-framework master 989a39d, on the 2.1 copy). 0050 holds the
+new host code: the big RTG menu at 1920x1080 / 1280x720 (NO_BIGMENU), the RTG play mode
+choice (NO_RTGMODE, also leaves the rtgfw part out), Pad 2 on Amiga port 1 as CPC joystick 2
+(NO_PAD2) and file names in the menu's media fields (NO_MEDIANAME).
+
 2.1.1 (Amiga host only): the series is 2.1's but for 0050, the host: USB pads
 (lowlevel.library ports 2-3) become an option, off by default (NO_USBPADS), and a pad on
 "KTRL CD32+" is read once a frame (NO_KTRLONCE).
@@ -274,7 +280,8 @@ Tools:
        by default; a test switch, it moves the HALT exit by one NOP)
  0049  RTG display framework for the AmigaOS host (src/amiga/rtgfw): rtgfw,
        Copyright (c) 2026 Zoopster, under the MIT licence (its LICENSE file), not
-       the GPL; a separate work vendored unchanged. Only the Amiga host uses it.
+       the GPL; a separate work vendored from its repository (SOURCE.txt names the
+       commits and the few local differences). Only the Amiga host uses it.
  0050  AmigaOS host: Arnold for Amiga (src/amiga, built with bebbo's amiga-gcc)
  0051  Headless test host (src/headless: frame checksums, PPM, key scripts, WAV,
        disk insert / write-back / sector dumps)
@@ -299,6 +306,8 @@ How it was tested
   VSYNC probes now match exactly. Over 1500 frames, patch 46 changes 9 of 81 cartridges
   (all in their sound) and patch 47 moves the timing of 62; both checked in play on
   an A1200. With NO_PRI_CLEAR and NO_PPI_IOTIME the build matches 1.8 on all 81.
+- 2.2 (patches 49-50 only): with NO_BIGMENU, NO_RTGMODE, NO_PAD2 and NO_MEDIANAME the
+  object code is 2.1.1's but the version strings. Patches 1-48 and 51 are 2.1.1's.
 - 2.1.1 (patch 50 only): with NO_USBPADS and NO_KTRLONCE the object code is 2.1's but
   the version strings. Patches 1-49 and 51 are 2.1's.
 - 2.1 (patches 49-50 only): with NO_RTGDIAG, NO_VBLFALLBACK, NO_RTGVBL060, NO_CD32LATCH200
@@ -327,9 +336,12 @@ Amiga build
 See amiga/Arnold/README.txt. In short: CPC 6128 Plus / GX4000 cartridges (.cpr), disks
 (.dsk, with the system cartridge's BASIC and AMSDOS) and snapshots (.sna). It needs a
 68040 or better (PiStorm/Emu68 or a 68040/68060 card) and AGA or an RTG card, with sound
-through Paula. Help opens the menu. New in 2.1.1: USB pads are an option, off by default
-(on some setups lowlevel.library read the pad in port 2 a second time); "KTRL CD32+" reads
-the pad once a frame. 2.1 brought: when a board's vblank timing can't be
+through Paula. Help opens the menu. New in 2.2: on a 1080p or 720p RTG output the menu
+opens big and sharp (1920x1080 or 1280x720, whole-number scaling); the RTG screen mode for
+play can be picked (RTGMODE=, Display > RTG mode); a joystick or pad in port 1 is the CPC's
+second joystick, for two players; the menu's media fields show file names. 2.1.1 brought:
+USB pads are an option, off by default (on some setups lowlevel.library read the pad in
+port 2 a second time); "KTRL CD32+" reads the pad once a frame. 2.1 brought: when a board's vblank timing can't be
 measured, the RTG screen reopens as one page instead of staying blank; RTGVBL=0 reaches
 Arnold-060; a longer CD32 latch wait; PadTest.dsk shows joystick 0 as games read it;
 without AGA or RTG, a message says what Arnold needs.

@@ -1,6 +1,6 @@
-From 85036fb88a7282cec3d42f2716c2dc386cd48a8d Mon Sep 17 00:00:00 2001
+From 095323c5bfb5d04cec42476a7c78215261184b08 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:23 +0000
+Date: Mon, 30 Nov 2026 22:34:21 +0000
 Subject: [PATCH 04/51] Speed-up E: inline Z80 data memory access, run-based
  CRTC stepping
 

@@ -30,6 +30,7 @@
 #include "amiga_sys.h"
 #include "amiga_logo.h"
 #include "keymaplogic.h"
+#include "amiga_bigmenu.h"
 
 struct Library *GadToolsBase, *AslBase;
 int Sys_MenuKeyLog;   /* host sets it with KEYLOG: raw keys seen by the menu go to PROGDIR:menukeys.log */
@@ -38,7 +39,17 @@ static FILE *mkeylog;
 enum { G_CART, G_CARTLOAD, G_CARTEJECT, G_DISKA, G_DISKALOAD, G_DISKAEJECT,
        G_DISKB, G_DISKBLOAD, G_DISKBEJECT,
        G_TAPE, G_TAPELOAD, G_TAPEEJECT, G_TAPEREW,
-       G_POWER, G_RESET, G_CONTINUE, G_QUIT, G_MODEL, G_VIDEO, G_SPEED, G_COUNT };
+       G_POWER, G_RESET, G_CONTINUE, G_QUIT, G_MODEL, G_VIDEO, G_SPEED,
+#ifndef NO_BIGMENU
+       G_SCAN, G_SKIP, G_REFRESH, G_JOY, G_PAD,   /* the big menu's groups (28 Nov 2026; Sound and Screen gone 30 Nov) */
+#ifndef NO_PAD2
+       G_PAD2,       /* Control: Pad 2, Amiga port 1 (30 Nov 2026) */
+#endif
+#ifndef NO_RTGMODE
+       G_RTGMODE,    /* Screen and Sound: the RTG play mode (29 Nov 2026) */
+#endif
+#endif
+       G_COUNT };
 
 /* menu item ids (nm_UserData) */
 enum { M_NONE, M_LOADCART, M_LOADA, M_LOADB, M_EJECTALL, M_KEYS, M_SHOT, M_SAVE, M_SAVEGAME, M_FORGETGAME, M_QUIT,
@@ -57,6 +68,12 @@ enum { M_NONE, M_LOADCART, M_LOADA, M_LOADB, M_EJECTALL, M_KEYS, M_SHOT, M_SAVE,
        M_TONE0, M_TONE1, M_TONE2,   /* Sound tone, Paula and HDMI (hdmifilt) */
 #ifndef NO_USBPADS
        M_USBPADS,    /* USB pads: lowlevel ports 2-3 (2.1.1) */
+#endif
+#ifndef NO_RTGMODE
+       M_RTGMODESUB, M_RTGPICK, M_RTGAUTO,   /* Display > RTG mode: Pick mode... / Automatic (29 Nov 2026, issue #2) */
+#endif
+#ifndef NO_PAD2
+       M_P2_0, M_P2_1, M_P2_2, M_P2_3,   /* Controls > Pad in port 1: None / Joystick / CD32 pad / KTRL CD32+ (30 Nov 2026) */
 #endif
        M_PRESET0 };   /* M_PRESET0 last: the presets follow it */
 #define MAXPRESETS 12   /* menu entries for KeyMap_Presets (keymaplogic.c) */
@@ -98,10 +115,35 @@ static const char *pad_short[] = { "normal", "CD32", "CD32+" };
 static const char *pad_short[] = { "normal", "CD32" };
 #define PAD_IX(m) ((m)->pad ? 1 : 0)
 #endif
+#ifndef NO_PAD2
+#define PAD2_IX(m) ((m)->pad2 > 0 && (m)->pad2 < SYS_PAD2_TYPES ? (m)->pad2 : 0)
+#endif
 /* the cycle gadgets' choices (NULL-terminated for GadTools) */
 static STRPTR model_labels[] = { (STRPTR)"CPC 464", (STRPTR)"CPC 664", (STRPTR)"CPC 6128", (STRPTR)"CPC 6128 Plus", (STRPTR)"GX4000", NULL };
 static STRPTR video_labels[] = { (STRPTR)"Auto (as Workbench)", (STRPTR)"PAL", (STRPTR)"NTSC", NULL };
 static STRPTR speed_labels[] = { (STRPTR)"50 Hz (correct)", (STRPTR)"Follow display", NULL };
+#ifndef NO_BIGMENU
+/* the big menu's groups: the pull-downs' choices in their order (each does what its menu item does) */
+static STRPTR big_scan_labels[] = { (STRPTR)"Off", (STRPTR)"Hard 25%", (STRPTR)"Hard 50%", (STRPTR)"Hard 75%",
+	(STRPTR)"Blended light", (STRPTR)"Blended", (STRPTR)"Blended strong", NULL };
+static STRPTR big_skip_labels[] = { (STRPTR)"Off", (STRPTR)"Up to 1", (STRPTR)"Up to 2", (STRPTR)"Up to 3", (STRPTR)"Up to 5", NULL };
+static STRPTR big_refresh_labels[] = { (STRPTR)"Every frame", (STRPTR)"1 frame in 2", (STRPTR)"1 frame in 3", (STRPTR)"1 frame in 4", NULL };
+/* Joy keys in words (30 Nov 2026: the Control group is wider now) */
+static STRPTR big_joy_labels[] = { (STRPTR)"Off", (STRPTR)"Cursors + Z/X", (STRPTR)"QAOP + Space/M", (STRPTR)"Cursors + X/Z", NULL };
+#ifndef NO_RTGMODE
+/* the RTG play mode, as AmiPCEngine's Display gadget: the mode ("RTG 960x540" / "Automatic"), Pick mode..., Automatic */
+static STRPTR big_mode_labels[] = { (STRPTR)Sys_RtgModeText, (STRPTR)"Pick mode...", (STRPTR)"Automatic", NULL };
+#endif
+/* Control: Pad 1 (the pad in port 2) and Pad 2 (port 1; None = the mouse, port 1 untouched) */
+#ifndef NO_CD32KIT
+static STRPTR big_pad_labels[] = { (STRPTR)"Joystick", (STRPTR)"CD32 pad", (STRPTR)"KTRL CD32+", NULL };
+#else
+static STRPTR big_pad_labels[] = { (STRPTR)"Joystick", (STRPTR)"CD32 pad", NULL };
+#endif
+#ifndef NO_PAD2
+static STRPTR big_pad2_labels[] = { (STRPTR)"None (mouse)", (STRPTR)"Joystick", (STRPTR)"CD32 pad", (STRPTR)"KTRL CD32+", NULL };
+#endif
+#endif
 
 /* The pull-down menus. Checked items are set from the settings before
  * CreateMenus; the sub-items of a radio group exclude each other. */
@@ -172,11 +214,22 @@ static struct NewMenu nm[] = {
 	{ NM_SUB, (STRPTR)"Cursors + Z fire / X fire 2", NULL, CHECKIT, X(1), (APTR)M_JOY1 },
 	{ NM_SUB, (STRPTR)"Q A O P + Space fire / M fire 2", NULL, CHECKIT, X(2), (APTR)M_JOY2 },
 	{ NM_SUB, (STRPTR)"Cursors + X fire / Z fire 2", NULL, CHECKIT, X(3), (APTR)M_JOY3 },
+#ifndef NO_PAD2
+	{ NM_ITEM, (STRPTR)"Pad 1 (port 2)", NULL, 0, 0, NULL },
+#else
 	{ NM_ITEM, (STRPTR)"Pad in port 2", NULL, 0, 0, NULL },
+#endif
 	{ NM_SUB, (STRPTR)"Normal joystick / 2-button pad", NULL, CHECKIT, X(0), (APTR)M_PAD0 },
 	{ NM_SUB, (STRPTR)"CD32 pad", NULL, CHECKIT, X(1), (APTR)M_PAD1 },
 #ifndef NO_CD32KIT
 	{ NM_SUB, (STRPTR)"KTRL CD32+ (try if buttons flicker)", NULL, CHECKIT, X(2), (APTR)M_PAD2 },
+#endif
+#ifndef NO_PAD2
+	{ NM_ITEM, (STRPTR)"Pad 2 (port 1)", NULL, 0, 0, NULL },   /* 30 Nov 2026: Amiga port 1 = CPC joystick 2 */
+	{ NM_SUB, (STRPTR)"None (port 1 is the mouse)", NULL, CHECKIT, X(0), (APTR)M_P2_0 },
+	{ NM_SUB, (STRPTR)"Normal joystick / 2-button pad", NULL, CHECKIT, X(1), (APTR)M_P2_1 },
+	{ NM_SUB, (STRPTR)"CD32 pad", NULL, CHECKIT, X(2), (APTR)M_P2_2 },
+	{ NM_SUB, (STRPTR)"KTRL CD32+ (try if buttons flicker)", NULL, CHECKIT, X(3), (APTR)M_P2_3 },
 #endif
 #ifndef NO_USBPADS
 	{ NM_ITEM, (STRPTR)"USB pads (lowlevel ports 2-3)", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_USBPADS },
@@ -191,6 +244,11 @@ static struct NewMenu nm[] = {
 	{ NM_ITEM, (STRPTR)"Full height (all 272 lines)", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_TALL },
 	{ NM_ITEM, (STRPTR)"Wide (all 384 columns)", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_WIDE },
 	{ NM_ITEM, (STRPTR)"RTG screen", (STRPTR)"D", CHECKIT | MENUTOGGLE, 0, (APTR)M_RTG },
+#ifndef NO_RTGMODE
+	{ NM_ITEM, (STRPTR)"RTG mode", NULL, 0, 0, (APTR)M_RTGMODESUB },   /* make_menus: "RTG mode: RTG 960x540", ghosted on the AGA screen */
+	{ NM_SUB, (STRPTR)"Pick mode...", NULL, 0, 0, (APTR)M_RTGPICK },
+	{ NM_SUB, (STRPTR)"Automatic", NULL, 0, 0, (APTR)M_RTGAUTO },
+#endif
 	{ NM_ITEM, (STRPTR)"RTG scanlines", NULL, 0, 0, NULL },   /* 1.2: SYS_SCAN_* in menu order; the key N in the menu picks the next one */
 	{ NM_SUB, (STRPTR)"Off (sharp 1x picture)", NULL, CHECKIT, X(0), (APTR)M_SCAN0 },
 	{ NM_SUB, (STRPTR)"Hard 25%", NULL, CHECKIT, X(1), (APTR)M_SCAN1 },
@@ -244,43 +302,115 @@ static void layout(void)
 	y_status = y_buttons + GH + 1 + 3;       /* status field (gaps 1 line tighter each: ends on screen line 199) */
 	inner_h = y_status + FH + 4 + 2;
 }
+#ifndef NO_BIGMENU
+/* The big menu (28 Nov 2026), laid out like AmiGameBoy's big menu: on top the logo and a credits
+ * panel; two columns under them, both ending on the same line; the buttons and the status line along
+ * the bottom. Layout 640 x 218 (fits 720 in its 4:3 middle: about 222 is the most).
+ * 30 Nov 2026 (z00p's A1200 test of the 29 Nov layout): left = Machine (Model, Speed) then Media; right
+ * = Screen Options (Mode, Scanlines, Skip, Refresh: Video, Screen and Sound are in the pull-downs only)
+ * then a wider Control group (Pad 1 = the pad in port 2, Pad 2 = port 1, Joy keys), as AmiMasterGear's
+ * Screen Options over its Joy-Control. The right column has the most rows (7): its rows are GH + 1
+ * apart; the left column's six rows are spread to end on the same line. */
+#define BIG_LW 360                            /* the left column: x 12..372 */
+#define BIG_RX 380                            /* the right column: x 380..628 */
+#define BIG_RGX (BIG_RX + 8 + 10 * 8 + 6)     /* its cycle gadgets: right of "Scanlines:", to 620 */
+#define BIG_MGX (12 + 8 + 10 * 8 + 6)         /* the left column's gadgets: right of "Cartridge:" */
+#define BIG_LX1 (12 + BIG_LW - 8)             /* where they end */
+#ifndef NO_RTGMODE
+#define BIG_SROWS 4                           /* Screen Options: Mode, Scanlines, Skip, Refresh */
+#else
+#define BIG_SROWS 3
+#endif
+#ifndef NO_PAD2
+#define BIG_CROWS 3                           /* Control: Pad 1, Pad 2, Joy keys */
+#else
+#define BIG_CROWS 2
+#endif
+static int y_ctl, y_end, big_rstep, big_lstep, y_mach;
+static void big_layout(void)
+{
+	y_mach = y_head + 52 + 4;                   /* both columns: under the logo and credits (their bevels end y_head + 52) */
+	big_rstep = GH + 1;
+	y_ctl = y_mach + BIG_SROWS * big_rstep + FH + 3 + 3;   /* the Control group, under Screen Options */
+	y_end = y_ctl + BIG_CROWS * big_rstep + FH + 3;        /* where both columns end */
+	big_lstep = (y_end - y_mach - 2 * (FH + 3) - 3) / 6;  /* the left column's six rows spread over the same height */
+	if (big_lstep < ROW) big_lstep = ROW;
+	y_media = y_mach + 2 * big_lstep + FH + 3 + 3;         /* Media, under Machine */
+	y_buttons = y_end + 4;
+	y_status = y_buttons + GH + 1 + 3;
+	inner_h = y_status + FH + 4 + 2;
+}
+#endif
 
 static void text_at(int x, int y, int pen, const char *t)
 {
 	struct RastPort *rp = mwin->RPort;
 	SetAPen(rp, pen); SetBPen(rp, P_BG); SetDrMd(rp, JAM2);
-	Move(rp, OX + x, OY + y); Text(rp, (STRPTR)t, strlen(t));
+	Move(rp, OX + BX(x), OY + BYB(y)); Text(rp, (STRPTR)t, strlen(t));
 }
 
 /* a group: an etched (ridge) frame with its title on the top line, as the
  * OS 3.2 prefs editors draw them */
 static void box(int x, int y, int w, int h, const char *title)
 {
-	DrawBevelBox(mwin->RPort, OX + x, OY + y, w, h, GT_VisualInfo, (ULONG)vi, GTBB_FrameType, BBFT_RIDGE, TAG_DONE);
+	DrawBevelBox(mwin->RPort, OX + BX(x), OY + BY(y), BX(w), BY(h), GT_VisualInfo, (ULONG)vi, GTBB_FrameType, BBFT_RIDGE, TAG_DONE);
 	if (title) text_at(x + 10, y + 3, P_BLACK, title);
 }
 
 /* a label right-aligned to the gadget that starts at x, on the gadget's text line */
 static void label(int x, int gy, const char *t)
 {
+#ifndef NO_BIGMENU
+	/* the text's width is in screen pixels: placed here, not through text_at */
+	struct RastPort *rp = mwin->RPort;
+	SetAPen(rp, P_BLACK); SetBPen(rp, P_BG); SetDrMd(rp, JAM2);
+	Move(rp, OX + BX(x - 6) - TextLength(rp, (STRPTR)t, strlen(t)), OY + BYB(gy + (GH - FH) / 2 + TXB(rp)));
+	Text(rp, (STRPTR)t, strlen(t));
+#else
 	text_at(x - 6 - TextLength(mwin->RPort, (STRPTR)t, strlen(t)), gy + (GH - FH) / 2 + mwin->RPort->TxBaseline, P_BLACK, t);
+#endif
 }
 
 static void status(const char *t)
 {
 	struct RastPort *rp = mwin->RPort;
-	int w, base = y_status + 2 + rp->TxBaseline;
+	int w, base = y_status + 2 + TXB(rp);
 	char line[80];
 	strncpy(line, t, 76); line[76] = 0;      /* 76 characters fit the field */
 	text_at(20, base, P_BLACK, line);
 	w = TextLength(rp, (STRPTR)line, strlen(line));
+#ifndef NO_BIGMENU
+	if (w < BX(600)) { SetAPen(rp, P_BG); RectFill(rp, OX + BX(20) + w, OY + BY(y_status + 2), OX + BX(621) - 1, OY + BY(y_status + FH + 2) - 1); }
+#else
 	if (w < 600) { SetAPen(rp, P_BG); RectFill(rp, OX + 20 + w, OY + y_status + 2, OX + 620, OY + y_status + FH + 1); }
+#endif
 }
 
 static void logo(int x, int y)
 {
 	struct RastPort *rp = mwin->RPort;
 	int i;
+#ifndef NO_BIGMENU
+	if (Big_On) {   /* the black fills the bevel's inside (its lines are 1 pixel) */
+		int x0 = OX + BX(x), y0 = OY + BY(y), n;
+		const unsigned short (*big)[4] = Big_Logo(&n);
+		SetAPen(rp, P_BLACK);
+		RectFill(rp, OX + BX(x - 2) + 2, OY + BY(y - 2) + 1, OX + BX(x + 302) - 3, OY + BY(y + 50) - 2);
+		if (big)   /* redrawn sharp at this scale (amiga_bigdata.c): runs in screen pixels */
+			for (i = 0; i < n; i++) {
+				SetAPen(rp, big[i][0]);
+				RectFill(rp, x0 + BX(2) + big[i][1], y0 + BY(2) + big[i][2], x0 + BX(2) + big[i][1] + big[i][3] - 1, y0 + BY(2) + big[i][2]);
+			}
+		else   /* every run a Big_SX x Big_SY block */
+		for (i = 0; i < Arnold_LogoRuns; i++) {
+			const unsigned short *r = Arnold_Logo[i];
+			SetAPen(rp, r[0]);
+			RectFill(rp, x0 + BX(2 + r[1]), y0 + BY(2 + r[2]), x0 + BX(2 + r[1] + r[3]) - 1, y0 + BY(3 + r[2]) - 1);
+		}
+		DrawBevelBox(rp, OX + BX(x - 2), OY + BY(y - 2), BX(304), BY(52), GT_VisualInfo, (ULONG)vi, GTBB_Recessed, TRUE, TAG_DONE);
+		return;
+	}
+#endif
 	x += OX; y += OY;
 	SetAPen(rp, P_BLACK);
 	RectFill(rp, x, y - 1, x + 299, y + 48);   /* meets the bevel: rows y-2 and y+49 */
@@ -304,6 +434,25 @@ static void draw_settings(struct SysMenu *m)
 	char l[96], mid[96], comp[96], out[96];
 	int n, jk = m->joykeys >= 0 && m->joykeys <= 3 ? m->joykeys : 0, rf = refresh_index(m->refresh);
 	static const char *const scan_short[SYS_SCANS] = { "RTG", "RTG+25", "RTG+50", "RTG+75", "RTG+bl-", "RTG+bl", "RTG+bl+" };
+#ifndef NO_BIGMENU
+	if (Big_On) {   /* the groups' gadgets follow the pull-downs */
+#ifndef NO_PAD2
+#define BIG_NSYNC 8
+		static const int ids[BIG_NSYNC] = { G_MODEL, G_SPEED, G_SCAN, G_SKIP, G_REFRESH, G_JOY, G_PAD, G_PAD2 };
+#else
+#define BIG_NSYNC 7
+		static const int ids[BIG_NSYNC] = { G_MODEL, G_SPEED, G_SCAN, G_SKIP, G_REFRESH, G_JOY, G_PAD };
+#endif
+		int v[BIG_NSYNC];
+		v[0] = model_of(m); v[1] = m->speed ? 1 : 0;
+		v[2] = m->scan > 0 && m->scan < SYS_SCANS ? m->scan : 0; v[3] = skip_index(m->skip); v[4] = rf; v[5] = jk; v[6] = PAD_IX(m);
+#ifndef NO_PAD2
+		v[7] = PAD2_IX(m);
+#endif
+		for (n = 0; n < BIG_NSYNC; n++) if (gad[ids[n]]) GT_SetGadgetAttrs(gad[ids[n]], mwin, NULL, GTCY_Active, v[n], TAG_DONE);
+		return;
+	}
+#endif
 	const char *scrn = m->rtg ? (m->hires ? "RTG-hi" : scan_short[m->scan > 0 && m->scan < SYS_SCANS ? m->scan : 0]) : (m->hires ? "hires" : "lores");
 	const char *snd = !m->sound ? "off" : (m->hdmisound && m->rtg && !m->hdmifail ? "HDMI" : "Paula");   /* HDMI only on the RTG screen, and if the driver opened */
 	sprintf(l, "Sound %s  Screen %s  Skip %s  Refresh %s  Joykeys %s  Pad %s",
@@ -318,8 +467,17 @@ static void draw_settings(struct SysMenu *m)
 	KeyMap_FitLine(out, 74, l, mid, comp, m->remap);   /* 74 chars: the window ends at 8 px per char from x 20 */   /* adds "Keys: RShift=M" (or "Keys: 3 remapped") */
 	for (n = strlen(out); n < 74; n++) out[n] = ' ';
 	out[n] = 0;
-	text_at(20, y_sum + mwin->RPort->TxBaseline, P_BLACK, out);
+	text_at(20, y_sum + TXB(mwin->RPort), P_BLACK, out);
 }
+
+#ifndef NO_BIGMENU
+/* the big screen: darker sides left and right of the 4:3 middle (1080 and 720; the Wide layout fills the width) */
+static void sides(void)
+{
+	int mw = mscr->Height * 4 / 3;
+	if (Big_On && BX(640) <= mw && mw < mscr->Width) Big_Sides(mscr, (mscr->Width - mw) / 2, mw);   /* only round a layout inside the middle */
+}
+#endif
 
 /* ASL file requester; writes the full path into buf (SYS_PATH). 1 if chosen. */
 static int ask_file(const char *title, char *buf)
@@ -339,17 +497,57 @@ static int ask_file(const char *title, char *buf)
 		if (AddPart((STRPTR)buf, fr->fr_File, SYS_PATH)) ok = 1;
 	}
 	FreeAslRequest(fr);
+#ifndef NO_BIGMENU
+	sides();   /* the requester may have covered them */
+#endif
 	return ok;
 }
 
+#ifndef NO_MEDIANAME
+/* 30 Nov 2026 (z00p): the Media fields show the file's name only (no drawer, no extension), cut at the
+ * end with "..." when it doesn't fit; the full paths stay here and in the SysMenu (prefs, status line) */
+static char media_path[4][SYS_PATH], media_name[4][SYS_PATH];
+static int media_chars[4];
+static int media_ix(int id) { return id == G_CART ? 0 : id == G_DISKA ? 1 : id == G_DISKB ? 2 : id == G_TAPE ? 3 : -1; }
+static STRPTR media_short(int i)
+{
+	char *d = media_name[i], *dot;
+	int n = media_chars[i];
+	strncpy(d, (char *)FilePart((STRPTR)media_path[i]), SYS_PATH - 1); d[SYS_PATH - 1] = 0;
+	dot = strrchr(d, '.');
+	if (dot && dot != d && strlen(dot) <= 5) *dot = 0;   /* .cpr .dsk .cdt .tzx ... */
+	if (n >= 4 && (int)strlen(d) > n) {   /* cut at the end, no space before the dots */
+		int k = n - 3;
+		while (k > 1 && d[k - 1] == ' ') k--;
+		strcpy(d + k, "...");
+	}
+	return (STRPTR)d;
+}
+/* a read-only field (the font is fixed-width: topaz 8 or the big menu's pixel font) */
+static struct Gadget *media_field(struct Gadget *g, struct NewGadget *ng, const char *value, int idstr)
+{
+	int i = media_ix(idstr);
+	struct TextFont *f = OpenFont(ng->ng_TextAttr);
+	int cw = f && f->tf_XSize ? f->tf_XSize : 8;
+	if (f) CloseFont(f);
+	media_chars[i] = (ng->ng_Width - 12) / cw;
+	strncpy(media_path[i], value, SYS_PATH - 1); media_path[i][SYS_PATH - 1] = 0;
+	return gad[idstr] = CreateGadget(TEXT_KIND, g, ng, GTTX_Text, (ULONG)media_short(i), GTTX_Border, TRUE, TAG_DONE);
+}
+#endif
+
 static struct Gadget *row(struct Gadget *g, struct NewGadget *ng, int y, const char *value, int idstr, int idload, int ideject)
 {
-	ng->ng_LeftEdge = OX + 120; ng->ng_TopEdge = OY + y; ng->ng_Width = idstr == G_TAPE ? 290 : 360; ng->ng_Height = GH;
+	ng->ng_LeftEdge = OX + BX(120); ng->ng_TopEdge = OY + BY(y); ng->ng_Width = BX(idstr == G_TAPE ? 290 : 360); ng->ng_Height = BY(GH);
 	ng->ng_GadgetText = NULL; ng->ng_GadgetID = idstr; ng->ng_Flags = 0;
+#ifndef NO_MEDIANAME
+	g = media_field(g, ng, value, idstr);
+#else
 	g = gad[idstr] = CreateGadget(STRING_KIND, g, ng, GTST_String, (ULONG)value, GTST_MaxChars, SYS_PATH - 1, TAG_DONE);
-	ng->ng_LeftEdge = OX + 488; ng->ng_Width = 64; ng->ng_GadgetText = (STRPTR)"Load..."; ng->ng_GadgetID = idload;
+#endif
+	ng->ng_LeftEdge = OX + BX(488); ng->ng_Width = BX(64); ng->ng_GadgetText = (STRPTR)"Load..."; ng->ng_GadgetID = idload;
 	g = gad[idload] = CreateGadget(BUTTON_KIND, g, ng, TAG_DONE);
-	ng->ng_LeftEdge = OX + 558; ng->ng_Width = 62; ng->ng_GadgetText = (STRPTR)"Eject"; ng->ng_GadgetID = ideject;
+	ng->ng_LeftEdge = OX + BX(558); ng->ng_Width = BX(62); ng->ng_GadgetText = (STRPTR)"Eject"; ng->ng_GadgetID = ideject;
 	g = gad[ideject] = CreateGadget(BUTTON_KIND, g, ng, TAG_DONE);
 	return g;
 }
@@ -359,14 +557,14 @@ static struct Gadget *tape_row(struct Gadget *g, struct NewGadget *ng, int y, co
 {
 	g = row(g, ng, y, value, G_TAPE, G_TAPELOAD, G_TAPEEJECT);
 	if (!g) return NULL;
-	ng->ng_LeftEdge = OX + 418; ng->ng_TopEdge = OY + y; ng->ng_Width = 64; ng->ng_Height = GH;
+	ng->ng_LeftEdge = OX + BX(418); ng->ng_TopEdge = OY + BY(y); ng->ng_Width = BX(64); ng->ng_Height = BY(GH);
 	ng->ng_GadgetText = (STRPTR)"Rewind"; ng->ng_GadgetID = G_TAPEREW; ng->ng_Flags = 0;
 	return gad[G_TAPEREW] = CreateGadget(BUTTON_KIND, g, ng, TAG_DONE);
 }
 
 static struct Gadget *button(struct Gadget *g, struct NewGadget *ng, int x, int y, int w, int h, int id, const char *label, int disabled)
 {
-	ng->ng_LeftEdge = OX + x; ng->ng_TopEdge = OY + y; ng->ng_Width = w; ng->ng_Height = h;
+	ng->ng_LeftEdge = OX + BX(x); ng->ng_TopEdge = OY + BY(y); ng->ng_Width = BX(w); ng->ng_Height = BY(h);
 	ng->ng_GadgetText = (STRPTR)label; ng->ng_GadgetID = id; ng->ng_Flags = 0;
 	return gad[id] = CreateGadget(BUTTON_KIND, g, ng, GA_Disabled, disabled, TAG_DONE);
 }
@@ -376,10 +574,63 @@ static struct Gadget *button(struct Gadget *g, struct NewGadget *ng, int x, int 
 #define SET_GX (SET_X + 12 + 6 * 8 + 6)
 static struct Gadget *cycle(struct Gadget *g, struct NewGadget *ng, int y, int id, STRPTR *labels, int active)
 {
-	ng->ng_LeftEdge = OX + SET_GX; ng->ng_TopEdge = OY + y; ng->ng_Width = 620 - SET_GX; ng->ng_Height = GH;
+	ng->ng_LeftEdge = OX + BX(SET_GX); ng->ng_TopEdge = OY + BY(y); ng->ng_Width = BX(620 - SET_GX); ng->ng_Height = BY(GH);
 	ng->ng_GadgetText = NULL; ng->ng_GadgetID = id; ng->ng_Flags = 0;
 	return gad[id] = CreateGadget(CYCLE_KIND, g, ng, GTCY_Labels, (ULONG)labels, GTCY_Active, active, TAG_DONE);
 }
+#ifndef NO_BIGMENU
+static struct Gadget *big_cycle(struct Gadget *g, struct NewGadget *ng, int x, int x1, int y, int id, STRPTR *labels, int active)
+{
+	ng->ng_LeftEdge = OX + BX(x); ng->ng_TopEdge = OY + BY(y); ng->ng_Width = BX(x1 - x); ng->ng_Height = BY(GH);
+	ng->ng_GadgetText = NULL; ng->ng_GadgetID = id; ng->ng_Flags = 0;
+	return gad[id] = CreateGadget(CYCLE_KIND, g, ng, GTCY_Labels, (ULONG)labels, GTCY_Active, active, TAG_DONE);
+}
+/* a Media row right of its label: the path, (Rewind,) Load..., Eject; rows big_lstep apart */
+static struct Gadget *big_media(struct Gadget *g, struct NewGadget *ng, int i, const char *value, int idstr, int idload, int ideject, int rew)
+{
+	int y = y_media + FH + 1 + i * big_lstep;
+	int xe = BIG_LX1 - 48, xl = xe - 4 - 64, xr = xl - 4 - 56;   /* Eject, Load..., Rewind from the right */
+	ng->ng_LeftEdge = OX + BX(BIG_MGX); ng->ng_TopEdge = OY + BY(y); ng->ng_Width = BX((rew ? xr : xl) - 4 - BIG_MGX); ng->ng_Height = BY(GH);
+	ng->ng_GadgetText = NULL; ng->ng_GadgetID = idstr; ng->ng_Flags = 0;
+#ifndef NO_MEDIANAME
+	g = media_field(g, ng, value, idstr);
+#else
+	g = gad[idstr] = CreateGadget(STRING_KIND, g, ng, GTST_String, (ULONG)value, GTST_MaxChars, SYS_PATH - 1, TAG_DONE);
+#endif
+	if (rew) g = button(g, ng, xr, y, 56, GH, G_TAPEREW, "Rewind", 0);
+	g = button(g, ng, xl, y, 64, GH, idload, "Load...", 0);
+	return button(g, ng, xe, y, 48, GH, ideject, "Eject", 0);
+}
+static struct Gadget *big_gadgets(struct Gadget *g, struct NewGadget *ng, struct SysMenu *m)
+{
+	int r0 = y_mach + FH + 1, l0 = y_mach + FH + 1, c0 = y_ctl + FH + 1;
+	/* left: Machine (the classic menu's full words fit here), then Media */
+	g = big_cycle(g, ng, BIG_MGX, BIG_LX1, l0, G_MODEL, model_labels, model_of(m));
+	g = big_cycle(g, ng, BIG_MGX, BIG_LX1, l0 + big_lstep, G_SPEED, speed_labels, m->speed ? 1 : 0);
+	g = big_media(g, ng, 0, m->cart, G_CART, G_CARTLOAD, G_CARTEJECT, 0);
+	g = big_media(g, ng, 1, m->diska, G_DISKA, G_DISKALOAD, G_DISKAEJECT, 0);
+	g = big_media(g, ng, 2, m->diskb, G_DISKB, G_DISKBLOAD, G_DISKBEJECT, 0);
+	g = big_media(g, ng, 3, m->tape, G_TAPE, G_TAPELOAD, G_TAPEEJECT, 1);
+	/* right: Screen Options, then Control */
+#ifndef NO_RTGMODE
+	g = big_cycle(g, ng, BIG_RGX, 620, r0, G_RTGMODE, big_mode_labels, 0);
+	r0 += big_rstep;   /* the rows below one lower */
+#endif
+	g = big_cycle(g, ng, BIG_RGX, 620, r0, G_SCAN, big_scan_labels, m->scan > 0 && m->scan < SYS_SCANS ? m->scan : 0);
+	g = big_cycle(g, ng, BIG_RGX, 620, r0 + big_rstep, G_SKIP, big_skip_labels, skip_index(m->skip));
+	g = big_cycle(g, ng, BIG_RGX, 620, r0 + 2 * big_rstep, G_REFRESH, big_refresh_labels, refresh_index(m->refresh));
+	g = big_cycle(g, ng, BIG_RGX, 620, c0, G_PAD, big_pad_labels, PAD_IX(m));
+#ifndef NO_PAD2
+	g = big_cycle(g, ng, BIG_RGX, 620, c0 + big_rstep, G_PAD2, big_pad2_labels, PAD2_IX(m));
+	c0 += big_rstep;
+#endif
+	g = big_cycle(g, ng, BIG_RGX, 620, c0 + big_rstep, G_JOY, big_joy_labels, m->joykeys >= 0 && m->joykeys <= 3 ? m->joykeys : 0);
+	g = button(g, ng, 12, y_buttons, 148, GH + 1, G_POWER, "Power ON", 0);
+	g = button(g, ng, 168, y_buttons, 148, GH + 1, G_RESET, "Reset", 0);
+	g = button(g, ng, 324, y_buttons, 148, GH + 1, G_CONTINUE, "Continue", !m->can_continue);
+	return button(g, ng, 480, y_buttons, 148, GH + 1, G_QUIT, "Exit", 0);
+}
+#endif
 
 /* A menu screen with everything on it. The next menu is opened BEFORE the old one is closed
  * (RTG, 26 Oct 2026): nothing else (Workbench, an AGA screen) shows in between, whether the
@@ -397,7 +648,11 @@ static void menu_detach(struct MenuHold *h)
 
 static void menu_free(struct MenuHold *h)
 {
+#ifndef NO_BIGMENU
+	if (h->win) { ClearMenuStrip(h->win); CloseWindow(h->win); Big_TitleFree(h->win); h->win = NULL; }
+#else
 	if (h->win) { ClearMenuStrip(h->win); CloseWindow(h->win); h->win = NULL; }
+#endif
 	if (h->strip) { FreeMenus(h->strip); h->strip = NULL; }
 	if (h->gl) { FreeGadgets(h->gl); h->gl = NULL; }
 	if (h->vi) { FreeVisualInfo(h->vi); h->vi = NULL; }
@@ -411,9 +666,55 @@ static void close_menu(void)
 	menu_free(&h);
 }
 
+#ifndef NO_BIGMENU
+static void big_frame(void)
+{
+	static const char *const ml[4] = { "Cartridge:", "Drive A:", "Drive B:", "Tape:" };
+#ifndef NO_RTGMODE
+	static const char *const sl[BIG_SROWS] = { "Mode:", "Scanlines:", "Skip:", "Refresh:" };
+#else
+	static const char *const sl[BIG_SROWS] = { "Scanlines:", "Skip:", "Refresh:" };
+#endif
+#ifndef NO_PAD2
+	static const char *const cl2[BIG_CROWS] = { "Pad 1:", "Pad 2:", "Joy keys:" };
+#else
+	static const char *const cl2[BIG_CROWS] = { "Pad 1:", "Joy keys:" };
+#endif
+	static const char *const cl[4] = { "Arnold for Amiga (GPL-2)", "CPC / CPC Plus emulator", "core: Kevin Thacker", "Amiga version: z00p" };
+	static const int cp[4] = { P_DBLUE, P_BLACK, P_BLACK, P_RED };
+	struct RastPort *rp = mwin->RPort;
+	int i;
+	sides();
+	logo(14, y_head + 2);
+	/* the credits panel beside the logo, recessed like it, the lines centred */
+	DrawBevelBox(rp, OX + BX(324), OY + BY(y_head), BX(304), BY(52), GT_VisualInfo, (ULONG)vi, GTBB_Recessed, TRUE, TAG_DONE);
+	SetBPen(rp, P_BG); SetDrMd(rp, JAM2);
+	for (i = 0; i < 4; i++) {
+		SetAPen(rp, cp[i]);
+		Move(rp, OX + BX(476) - TextLength(rp, (STRPTR)cl[i], strlen(cl[i])) / 2, OY + BYB(y_head + 4 + i * 12 + TXB(rp)));
+		Text(rp, (STRPTR)cl[i], strlen(cl[i]));
+	}
+	/* left: Machine, then Media down to the line the right column ends on */
+	box(12, y_mach, BIG_LW, 2 * big_lstep + FH + 3, " Machine ");
+	label(BIG_MGX, y_mach + FH + 1, "Model:");
+	label(BIG_MGX, y_mach + FH + 1 + big_lstep, "Speed:");
+	box(12, y_media, BIG_LW, y_end - y_media, " Media ");
+	for (i = 0; i < 4; i++) label(BIG_MGX, y_media + FH + 1 + i * big_lstep, ml[i]);
+	/* right: Screen Options, then Control */
+	box(BIG_RX, y_mach, 628 - BIG_RX, BIG_SROWS * big_rstep + FH + 3, " Screen Options ");
+	for (i = 0; i < BIG_SROWS; i++) label(BIG_RGX, y_mach + FH + 1 + i * big_rstep, sl[i]);
+	box(BIG_RX, y_ctl, 628 - BIG_RX, y_end - y_ctl, " Control ");
+	for (i = 0; i < BIG_CROWS; i++) label(BIG_RGX, y_ctl + FH + 1 + i * big_rstep, cl2[i]);
+	DrawBevelBox(rp, OX + BX(12), OY + BY(y_status), BX(616), BY(FH + 4), GT_VisualInfo, (ULONG)vi, GTBB_Recessed, TRUE, TAG_DONE);
+}
+#endif
+
 static void draw_frame(struct SysMenu *m)
 {
 	int r0 = y_head + FH + 1;
+#ifndef NO_BIGMENU
+	if (Big_On) { big_frame(); return; }
+#endif
 	logo(14, y_head + 2);
 	box(SET_X, y_head, 628 - SET_X, 3 * ROW + FH + 3, " Settings ");
 	label(SET_GX, r0, "Model:");
@@ -428,7 +729,7 @@ static void draw_frame(struct SysMenu *m)
 	draw_settings(m);
 
 	/* the status line sits in a recessed field */
-	DrawBevelBox(mwin->RPort, OX + 12, OY + y_status, 616, FH + 4, GT_VisualInfo, (ULONG)vi, GTBB_Recessed, TRUE, TAG_DONE);
+	DrawBevelBox(mwin->RPort, OX + BX(12), OY + BY(y_status), BX(616), BY(FH + 4), GT_VisualInfo, (ULONG)vi, GTBB_Recessed, TRUE, TAG_DONE);
 }
 
 /* the checkmarks in the menus from the settings */
@@ -439,7 +740,11 @@ static void set_checks(struct SysMenu *m)
 	             M_JOY0 + (m->joykeys >= 0 && m->joykeys <= 3 ? m->joykeys : 0), M_PAD0 + PAD_IX(m),
 	             M_SPEED50 + (m->speed ? 1 : 0), M_VIDAUTO + video_of(m), M_MODEL464 + model_of(m),
 	             M_SCAN0 + (m->scan > 0 && m->scan < SYS_SCANS ? m->scan : 0),
-	             M_TONE0 + (m->tone > 0 && m->tone <= 2 ? m->tone : 0) };
+	             M_TONE0 + (m->tone > 0 && m->tone <= 2 ? m->tone : 0)
+#ifndef NO_PAD2
+	             , M_P2_0 + PAD2_IX(m)
+#endif
+	             };
 	for (i = 0; nmx[i].nm_Type != NM_END; i++) {
 		int id = (int)(ULONG)nmx[i].nm_UserData, k, want = 0;
 		if (!(nmx[i].nm_Flags & CHECKIT)) continue;
@@ -473,8 +778,18 @@ static int make_menus(struct SysMenu *m)
 		if (id >= M_SSAVE1 && id <= M_SLOAD4 && m->state_label[(id - M_SSAVE1) & 3][0])
 			nmx[i].nm_Label = (STRPTR)m->state_label[(id - M_SSAVE1) & 3];
 	}
+#ifndef NO_RTGMODE
+	for (i = 0; nmx[i].nm_Type != NM_END; i++)
+		if ((int)(ULONG)nmx[i].nm_UserData == M_RTGMODESUB && nmx[i].nm_Type == NM_ITEM) {
+			static char ml[40];
+			sprintf(ml, "RTG mode: %s", Sys_RtgModeText);
+			nmx[i].nm_Label = (STRPTR)ml;
+			if (!m->rtg) nmx[i].nm_Flags |= NM_ITEMDISABLED;
+		}
+#endif
 	menustrip = CreateMenus(nmx, GTMN_FullMenu, TRUE, TAG_DONE);
-	return menustrip && LayoutMenus(menustrip, vi, GTMN_NewLookMenus, TRUE, TAG_DONE);
+	/* the big menu: its own tick and Amiga-key images, BARDETAILPEN on BARBLOCKPEN */
+	return menustrip && LayoutMenus(menustrip, vi, BIG_MENUTAGS(menupens[BARDETAILPEN], menupens[BARBLOCKPEN]) GTMN_NewLookMenus, TRUE, TAG_DONE);
 }
 
 /* a cycle gadget changed a setting: the pull-downs' checkmarks follow */
@@ -498,6 +813,10 @@ static void set_model(struct SysMenu *m, int model)
 	status(t);
 }
 
+#ifndef NO_BIGMENU
+static int big_dead;                 /* the big screen failed: the classic RTG menu from then on */
+static struct TextAttr *bigattr;     /* the big menu's font */
+#endif
 static int open_menu(struct SysMenu *m)
 {
 	struct NewGadget ng;
@@ -507,6 +826,9 @@ static int open_menu(struct SysMenu *m)
 	int sh = 256, wh, wl = 0, wt;
 
 	layout();
+#ifndef NO_BIGMENU
+	memset(gad, 0, sizeof gad);   /* the big and classic menus have different gadgets: none left from the last one */
+#endif
 	/* pens 8-15: the logo picture's colours */
 	{
 		int i;
@@ -525,7 +847,39 @@ static int open_menu(struct SysMenu *m)
 	 * 640x256 or more), so the picture stays on the RTG output (HDMI) between play and menu;
 	 * the 640-wide window is centred on it. No RTG mode, or refused: the AGA menu screen. */
 	mscr = NULL; menu_rtg = 0;
+#ifndef NO_BIGMENU
+	/* The big menu (27 Nov 2026): a true-colour screen of the HDMI output's own size, 1920x1080
+	 * else 1280x720, the layout at whole-number scales (amiga_bigmenu.c). Anything that fails:
+	 * the classic RTG menu below, as 2.1.1. */
+	Big_On = 0; Big_SX = Big_SY = Big_DX = 1;
+	if (m->rtg && !Sys_RtgDead && Sys_BigMenu && !big_dead) {
+		int k;
+		for (k = 0; k < 2 && !mscr; k++) {
+			int bw, bh, bd;
+			ULONG bid = Big_FindMode(Sys_BigMenu, k, &bw, &bh, &bd);
+			struct TextAttr *ta;
+			if (!bid) continue;
+			ta = Big_Font();
+			if (ta)
+				mscr = OpenScreenTags(NULL, SA_Width, bw, SA_Height, bh, SA_Depth, bd,
+					SA_DisplayID, bid, SA_Font, (ULONG)ta,
+					SA_Title, (ULONG)"Arnold - Amstrad CPC / CPC Plus emulator.  (c) Kevin Thacker, GPL-2.0", SA_Pens, (ULONG)menupens,
+					SA_ShowTitle, TRUE, SA_Colors32, (ULONG)menupal, TAG_DONE);
+			if (mscr) {
+				sh = bh; wl = (bw - BX(640)) / 2; menu_rtg = 1; Big_On = 1; bigattr = ta;
+				big_layout();
+				Sys_Log("menu: big RTG screen mode %08lx, %dx%d, depth %d, scale %dx%d", (unsigned long)bid, bw, bh, bd, Big_SX, Big_SY);
+			} else {
+				Sys_Log("menu: big: %dx%d not opened%s", bw, bh, ta ? "" : " (no font)");
+				Big_SX = Big_SY = Big_DX = 1;
+			}
+		}
+		if (!mscr) big_dead = 1;
+	}
+	if (!mscr && m->rtg && !Sys_RtgDead) {
+#else
 	if (m->rtg && !Sys_RtgDead) {
+#endif
 		int rw, rh;
 		ULONG rid = Sys_RtgMenuMode(&rw, &rh);
 		if (!rid) { Sys_RtgDead = 1; if (!m->status[0]) strcpy(m->status, "RTG screen: no RTG board or 8-bit mode, AGA used."); }
@@ -555,13 +909,24 @@ static int open_menu(struct SysMenu *m)
 	if (!vi) { close_menu(); return 0; }
 	OX = mscr->WBorLeft;
 	OY = mscr->WBorTop + mscr->Font->ta_YSize + 1;
-	wh = OY + inner_h + mscr->WBorBottom;
+	wh = OY + BY(inner_h) + mscr->WBorBottom;
 	if (wh > sh - mscr->BarHeight - 1) wh = sh - mscr->BarHeight - 1;
 	wt = mscr->BarHeight + 1;
+#ifndef NO_BIGMENU
+	if (sh > 256 && !Big_On && sh - wt - wh > 1) wt += (sh - wt - wh) / 2;   /* RTG screen (taller than any AGA one): centred; the big one at the top */
+	g = CreateContext(&glist);
+	memset(&ng, 0, sizeof ng);
+	ng.ng_TextAttr = Big_On ? bigattr : &topaz8; ng.ng_VisualInfo = vi;
+#else
 	if (sh > 256 && sh - wt - wh > 1) wt += (sh - wt - wh) / 2;   /* RTG screen (taller than any AGA one): centred */
 	g = CreateContext(&glist);
 	memset(&ng, 0, sizeof ng);
 	ng.ng_TextAttr = &topaz8; ng.ng_VisualInfo = vi;
+#endif
+#ifndef NO_BIGMENU
+	if (Big_On) g = big_gadgets(g, &ng, m);
+	else {
+#endif
 	g = cycle(g, &ng, y_head + FH + 1, G_MODEL, model_labels, model_of(m));
 	g = cycle(g, &ng, y_head + FH + 1 + ROW, G_VIDEO, video_labels, video_of(m));
 	g = cycle(g, &ng, y_head + FH + 1 + 2 * ROW, G_SPEED, speed_labels, m->speed ? 1 : 0);
@@ -573,20 +938,32 @@ static int open_menu(struct SysMenu *m)
 	g = button(g, &ng, 168, y_buttons, 148, GH + 1, G_RESET, "Reset", 0);
 	g = button(g, &ng, 324, y_buttons, 148, GH + 1, G_CONTINUE, "Continue", !m->can_continue);
 	g = button(g, &ng, 480, y_buttons, 148, GH + 1, G_QUIT, "Exit", 0);
+#ifndef NO_BIGMENU
+	}
+#endif
 	if (!g) { close_menu(); return 0; }
 	if (!make_menus(m)) { close_menu(); return 0; }
 	/* version, credit and build time (date and hh:mm) in the title bar */
-	sprintf(wintitle, "Arnold v2.1.1 for Amiga - core: Kevin Thacker - built %.6s %.4s %.5s", __DATE__, __DATE__ + 7, __TIME__);
+	sprintf(wintitle, "Arnold v2.2 for Amiga - core: Kevin Thacker - built %.6s %.4s %.5s", __DATE__, __DATE__ + 7, __TIME__);
+#ifndef NO_BIGMENU
+	if (Big_On) {   /* room at the left of the title bar for the big close gadget */
+		int n = Big_TitleWidth(OY) / (mscr->RastPort.Font ? mscr->RastPort.Font->tf_XSize : 8) + 1, l = strlen(wintitle);
+		if (l + n < (int)sizeof wintitle) { memmove(wintitle + n, wintitle, l + 1); memset(wintitle, ' ', n); }
+	}
+#endif
 	mwin = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)mscr, WA_Left, wl, WA_Top, wt,
-		WA_Width, 640, WA_Height, wh,
+		WA_Width, BX(640), WA_Height, wh,
 		WA_Title, (ULONG)wintitle,
-		WA_DepthGadget, TRUE, WA_CloseGadget, TRUE, WA_DragBar, FALSE,
-		WA_Activate, TRUE, WA_NewLookMenus, TRUE,
+		WA_DepthGadget, BIG_SYSGAD(TRUE), WA_CloseGadget, BIG_SYSGAD(TRUE), WA_DragBar, FALSE,
+		WA_Activate, TRUE, WA_NewLookMenus, TRUE, BIG_WINTAGS(menupens[BARDETAILPEN], menupens[BARBLOCKPEN])
 		WA_Gadgets, (ULONG)glist, WA_SimpleRefresh, TRUE,
 		WA_IDCMP, IDCMP_GADGETUP | IDCMP_CLOSEWINDOW | IDCMP_REFRESHWINDOW | IDCMP_RAWKEY | IDCMP_MENUPICK | IDCMP_EXTENDEDMOUSE | BUTTONIDCMP | STRINGIDCMP | CYCLEIDCMP,
 		TAG_DONE);
 	if (!mwin) { close_menu(); return 0; }
 	SetMenuStrip(mwin, menustrip);
+#ifndef NO_BIGMENU
+	Big_TitleGadgets(mwin, 1, 1);
+#endif
 	draw_frame(m);
 	GT_RefreshWindow(mwin, NULL);
 	{
@@ -601,14 +978,32 @@ static int open_menu(struct SysMenu *m)
 
 static void take_strings(struct SysMenu *m)
 {
+#ifndef NO_MEDIANAME
+	strcpy(m->cart, media_path[0]); strcpy(m->diska, media_path[1]);
+	strcpy(m->diskb, media_path[2]); strcpy(m->tape, media_path[3]);
+#else
 	strncpy(m->cart, (char *)((struct StringInfo *)gad[G_CART]->SpecialInfo)->Buffer, SYS_PATH - 1);
 	strncpy(m->diska, (char *)((struct StringInfo *)gad[G_DISKA]->SpecialInfo)->Buffer, SYS_PATH - 1);
 	strncpy(m->diskb, (char *)((struct StringInfo *)gad[G_DISKB]->SpecialInfo)->Buffer, SYS_PATH - 1);
 	strncpy(m->tape, (char *)((struct StringInfo *)gad[G_TAPE]->SpecialInfo)->Buffer, SYS_PATH - 1);
+#endif
 }
 
+#ifndef NO_MEDIANAME
+static void set_string(int id, const char *v)
+{
+	int i = media_ix(id);
+	strncpy(media_path[i], v, SYS_PATH - 1); media_path[i][SYS_PATH - 1] = 0;
+	GT_SetGadgetAttrs(gad[id], mwin, NULL, GTTX_Text, (ULONG)media_short(i), TAG_DONE);
+}
+#else
 static void set_string(int id, const char *v) { GT_SetGadgetAttrs(gad[id], mwin, NULL, GTST_String, (ULONG)v, TAG_DONE); }
+#endif
+#ifndef NO_BIGMENU
+static void set_cycle(int id, int v) { if (gad[id]) GT_SetGadgetAttrs(gad[id], mwin, NULL, GTCY_Active, v, TAG_DONE); }   /* the big menu has no Video gadget */
+#else
 static void set_cycle(int id, int v) { GT_SetGadgetAttrs(gad[id], mwin, NULL, GTCY_Active, v, TAG_DONE); }
+#endif
 
 static void redraw_after_picture(struct SysMenu *m)
 {
@@ -675,6 +1070,50 @@ static void tone_status(int k)
 	status(t);
 }
 
+#ifndef NO_RTGMODE
+/* the RTG play mode (issue #2): Pick mode... (ASL requester, only the modes Arnold can use) or Automatic;
+ * used from the next Continue / Power ON, kept by Save Prefs. The big menu's Mode gadget goes back to
+ * the mode with its new name; the pull-down's label follows (menus_dirty, or the caller's refresh). */
+static void rtgmode_shown(void)
+{
+#ifndef NO_BIGMENU
+	if (Big_On && gad[G_RTGMODE]) GT_SetGadgetAttrs(gad[G_RTGMODE], mwin, NULL, GTCY_Labels, (ULONG)big_mode_labels, GTCY_Active, 0, TAG_DONE);
+#endif
+	menus_dirty = 1;
+}
+static void rtgmode_pick(void)
+{
+	char t[96];
+	int r = Sys_RtgModePick(mwin, mscr);
+#ifndef NO_BIGMENU
+	sides();   /* the requester may have covered them */
+#endif
+	if (r < 0) status("RTG mode: no RTG board found.");
+	else if (r) { sprintf(t, "RTG mode: %s from the next Continue / Power ON.", Sys_RtgModeText); status(t); }
+	else status("RTG mode: unchanged.");
+	rtgmode_shown();
+}
+static void rtgmode_auto(void)
+{
+	Sys_RtgModeAuto();
+	status("RTG mode: Automatic from the next Continue / Power ON.");
+	rtgmode_shown();
+}
+#endif
+
+#ifndef NO_PAD2
+/* Pad 2 chosen (Control's Pad 2 gadget or Controls > Pad 2): Amiga port 1 as CPC joystick 2, from the
+ * next Continue / Power ON; kept by Save Prefs */
+static void pad2_set(struct SysMenu *m, int k)
+{
+	static const char *const pt[SYS_PAD2_TYPES] = { "Pad 2: none. Port 1 is left to the mouse.",
+		"Pad 2 (port 1, CPC joystick 2): joystick or 2-button pad.", "Pad 2 (port 1, CPC joystick 2): CD32 pad.",
+		"Pad 2 (port 1): KTRL CD32+ (try it if CD32 pad buttons flicker)." };
+	m->pad2 = k >= 0 && k < SYS_PAD2_TYPES ? k : SYS_PAD2_NONE;
+	status(pt[m->pad2]);
+}
+#endif
+
 static int menu_pick(struct SysMenu *m, struct MenuItem *item)
 {
 	int id = (int)(ULONG)GTMENUITEM_USERDATA(item);
@@ -690,6 +1129,10 @@ static int menu_pick(struct SysMenu *m, struct MenuItem *item)
 	}
 	switch (id) {
 	case M_KEYEDIT: edit_keymap(m); break;
+#ifndef NO_RTGMODE
+	case M_RTGPICK: rtgmode_pick(); break;
+	case M_RTGAUTO: rtgmode_auto(); break;
+#endif
 	case M_LOADCART: take_strings(m); if (ask_file("Insert cartridge (.cpr)", m->cart)) set_string(G_CART, m->cart); break;
 	case M_LOADA: take_strings(m); if (ask_file("Disk for drive A (.dsk)", m->diska)) set_string(G_DISKA, m->diska); break;
 	case M_LOADB: take_strings(m); if (ask_file("Disk for drive B (.dsk)", m->diskb)) set_string(G_DISKB, m->diskb); break;
@@ -754,6 +1197,9 @@ static int menu_pick(struct SysMenu *m, struct MenuItem *item)
 #else
 	case M_PAD0: case M_PAD1: m->pad = id - M_PAD0; break;
 #endif
+#ifndef NO_PAD2
+	case M_P2_0: case M_P2_1: case M_P2_2: case M_P2_3: pad2_set(m, id - M_P2_0); break;
+#endif
 	case M_SPEED50: case M_SPEEDDISP: m->speed = id - M_SPEED50; set_cycle(G_SPEED, m->speed); break;
 	case M_VIDAUTO: case M_VIDPAL: case M_VIDNTSC:
 		if (m->video != id - M_VIDAUTO) { m->video = id - M_VIDAUTO; if (menu_rtg) { set_cycle(G_VIDEO, m->video); break; } return MENU_REOPEN; }
@@ -809,7 +1255,8 @@ int Sys_Menu(struct SysMenu *m)
 				else if (cls == IDCMP_RAWKEY) {
 					if (Sys_MenuKeyLog) { if (!mkeylog) mkeylog = fopen("PROGDIR:menukeys.log", "w"); if (mkeylog) { fprintf(mkeylog, "%02x\n", code); fflush(mkeylog); } }
 					/* Shortcuts (rawkeys): Help/C Continue, P Power ON, R Reset, Q Quit,
-					 * S Save Prefs, G Save for game, D RTG screen on/off, N next RTG scanlines, L Load cartridge, E Edit key map, K Keyboard picture, X Screenshot. */
+					 * S Save Prefs, G Save for game, D RTG screen on/off, N next RTG scanlines, L Load cartridge, E Edit key map, K Keyboard picture, X Screenshot
+					 * (M RTG mode: Pick mode..., 29 Nov 2026). */
 					switch (code) {
 					case 0x5f: case 0x33: if (m->can_continue) { result = SYS_MENU_CONTINUE; done = 1; } break;
 					case 0x19: result = SYS_MENU_POWER; done = 1; break;
@@ -823,6 +1270,9 @@ int Sys_Menu(struct SysMenu *m)
 					case 0x36: scan_set(m, (m->scan + 1) % SYS_SCANS); refresh_menus(m); draw_settings(m); break;   /* N: next RTG scanlines */
 					case 0x28: take_strings(m); if (ask_file("Insert cartridge (.cpr)", m->cart)) set_string(G_CART, m->cart); break;   /* L: Load cartridge */   /* D: the RTG screen (Display menu) */
 					case 0x27: Sys_ShowPicture(mscr, "PROGDIR:Keyboard.iff"); redraw_after_picture(m); break;
+#ifndef NO_RTGMODE
+					case 0x37: if (m->rtg) { rtgmode_pick(); menus_dirty = 0; refresh_menus(m); } break;   /* M: RTG mode, Pick mode... */
+#endif
 					}
 				}
 				else if (cls == IDCMP_GADGETUP) {
@@ -846,6 +1296,28 @@ int Sys_Menu(struct SysMenu *m)
 						status(m->speed ? "Game speed: follows the display (60 Hz: 20% fast)." : "Game speed: the CPC's 50 Hz on any display.");
 						break;
 					case G_VIDEO: if (code <= 2 && code != video_of(m)) { m->video = code; if (!menu_rtg) { reopen = 1; done = 1; } } break;
+#ifndef NO_BIGMENU
+#ifndef NO_RTGMODE
+					case G_RTGMODE:   /* 1 Pick mode..., 2 Automatic (Shift-click), 0 the mode itself */
+						if (code == 1) rtgmode_pick(); else if (code == 2) rtgmode_auto(); else rtgmode_shown();
+						menus_dirty = 0; refresh_menus(m); break;
+#endif
+					case G_SCAN: scan_set(m, code); refresh_menus(m); break;
+					case G_SKIP: m->skip = skip_values[code <= 4 ? code : 0]; refresh_menus(m); break;
+					case G_REFRESH: m->refresh = (code <= 3 ? code : 0) + 1; refresh_menus(m); break;
+					case G_JOY: {   /* Control: Joy keys */
+						static const char *const jt[4] = { "Joy keys off: the keyboard is the CPC keyboard.",
+							"Joy keys: cursors move, Z fire, X fire 2.", "Joy keys: Q A O P move, Space fire, M fire 2.",
+							"Joy keys: cursors move, X fire, Z fire 2." };
+						m->joykeys = code <= 3 ? code : 0; refresh_menus(m); status(jt[m->joykeys]); break; }
+					case G_PAD: {   /* Control: Pad 1, the pad in port 2 = CPC joystick 1 */
+						static const char *const pt[3] = { "Pad 1 (port 2, CPC joystick 1): joystick or 2-button pad.",
+							"Pad 1 (port 2, CPC joystick 1): CD32 pad.", "Pad 1 (port 2): KTRL CD32+ (try it if CD32 pad buttons flicker)." };
+						m->pad = code <= 2 ? code : 0; refresh_menus(m); status(pt[PAD_IX(m)]); break; }
+#ifndef NO_PAD2
+					case G_PAD2: pad2_set(m, code); refresh_menus(m); break;   /* Control: Pad 2, port 1 = CPC joystick 2 */
+#endif
+#endif
 					}
 				}
 			}

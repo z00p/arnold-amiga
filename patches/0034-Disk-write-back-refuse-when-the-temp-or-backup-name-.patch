@@ -1,6 +1,6 @@
-From b07eede78662ba33ebc1fd5a2b6d711b70e67c12 Mon Sep 17 00:00:00 2001
+From bd4a074aaea1911aac74c7c8ccb3b88a16e8eb20 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:34 +0000
+Date: Mon, 30 Nov 2026 22:34:33 +0000
 Subject: [PATCH 34/51] Disk write-back: refuse when the temp or backup name
  would clash
 

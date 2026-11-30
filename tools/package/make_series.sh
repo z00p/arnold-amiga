@@ -537,8 +537,8 @@ shared with other Amiga emulator ports: opens an RTG screen in a chosen mode
 and depth, and writes a chunky frame's changed lines into it (8-bit CLUT,
 16 and 32-bit, with optional 2x scanlines). Copyright (c) 2026 Zoopster,
 under the MIT licence (src/amiga/rtgfw/LICENSE), not the GPL: it is a
-separate work, vendored unchanged from its own repository (SOURCE.txt names
-the commit). Only the AmigaOS host uses it; the core does not."
+separate work, vendored from its own repository (SOURCE.txt names the
+commits and the few local differences). Only the AmigaOS host uses it; the core does not."
 
 post HEAD arnold/src
 rm -rf $WT/src/headless

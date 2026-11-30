@@ -1,6 +1,6 @@
-From dff4d4df0eac52581acd80462ebbae919a5a48c5 Mon Sep 17 00:00:00 2001
+From 9dc5cc8ddf646d9f2c664850789b4b6a784c0e1c Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:38 +0000
+Date: Mon, 30 Nov 2026 22:34:37 +0000
 Subject: [PATCH 43/51] Z80: NOP counts of LD (HL),n, CPI/CPD and the repeating
  block instructions
 

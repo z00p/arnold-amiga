@@ -1,8 +1,16 @@
 """Draw the CPC Plus keyboard with the Amiga key names on the keys and write it
 as an uncompressed 2-plane IFF ILBM (640 x 170) for the Arnold menu's
 Keyboard window. Usage: python -I tools/make_keyboard.py [out.iff]
-Needs Pillow for the preview PNG only; the IFF is written by hand."""
-import struct, sys
+Needs Pillow for the preview PNG only; the IFF is written by hand.
+
+  --big DIR: also the big RTG menu's sharp pictures (28 Nov 2026), the same
+  keyboard redrawn at the menu's scales in its 4:3 middle instead of blown up:
+  DIR/Keyboard-1080.iff (2 across, 4 down: 1280 x 680) and DIR/Keyboard-720.iff
+  (1.5 x 3: 960 x 510), ByteRun1. 2-pixel key outlines; the help line and the
+  legends in the menu's Pixel font (tools/bigmenu/menufont.py): 12x24 and 10x20
+  at 1080, 8x16 at 720."""
+import os, struct, sys
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 640, 170
@@ -59,7 +67,88 @@ def draw():
         py += kh + gap + 2
     return img
 
-def ilbm(img, path):
+def pixel_font(w, h, wpx):
+    """the menu's Pixel font at a cell: glyph arrays (h, w) from code 32 on"""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bigmenu")
+    sys.path.insert(0, here)
+    import menufont
+    out = os.path.join(os.path.dirname(here), "..", "build", "kb")
+    os.makedirs(out, exist_ok=True)
+    imgs, _ = menufont.build(w, h, wpx, out)
+    return imgs, menufont.LO
+
+def draw_big(sx, sy, hfont, lfont):
+    """the keyboard at sx across (may be 1.5), sy down: shapes at the scale, text in the Pixel font
+    (hfont: the help line, lfont: the legends; (w, h, stroke))"""
+    WW, HH = int(round(W * sx)), H * sy
+    img = Image.new("P", (WW, HH), 0)
+    img.putpalette([0, 0, 0, 255, 255, 255, 170, 170, 170, 255, 220, 80] + [0] * (256 * 3 - 12))
+    d = ImageDraw.Draw(img)
+    fh = pixel_font(*hfont); fl = pixel_font(*lfont)
+    texts = []   # (x, y, text, pen, font) in the 640 x 170 layout
+    lw = 2       # the key outlines, across and down
+    X = lambda v: int(round(v * sx))
+
+    def key(x, y, w, h):
+        X0, Y0, X1, Y1 = X(x), y * sy, X(x + w + 1) - 1, (y + h + 1) * sy - 1
+        d.rectangle([X0, Y0, X1, Y1], fill=1)
+        d.rectangle([X0 + lw, Y0 + lw, X1 - lw, Y1 - lw], fill=2)
+
+    f, fs = fh, fl
+    texts.append((8, 2, "Amstrad CPC Plus keyboard: CPC legend above, the Amiga key below.  Help = menu.  Joystick: port 2.", 1, f))
+    unit, kh, gap = 13, 24, 2
+    y = 22
+    for row in ROWS:
+        x = 8
+        for cpc, ami, w in row:
+            kw = unit * w - gap
+            if cpc:
+                key(x, y, kw, kh)
+                texts.append((x + 3, y + 1, cpc, 0, fs))
+                texts.append((x + 3, y + 12, ami, 3 if ami != cpc else 0, fs))
+            x += unit * w
+        y += kh + gap + 2
+    px0, py = 460, 22
+    for prow in PAD:
+        x = px0
+        for cpc, ami in prow:
+            key(x, py, 54, kh)
+            texts.append((x + 3, py + 1, cpc, 0, fs))
+            texts.append((x + 3, py + 12, ami, 3, fs))
+            x += 58
+        py += kh + gap + 2
+    # text: the Pixel font's glyphs, one cell a character, the cell's top a little under the layout's
+    px = img.load()
+    for x, y, t, pen, (glyphs, lo) in texts:
+        gh, gw = glyphs[0].shape
+        ox, oy = X(x), y * sy + sy // 2
+        for i, ch in enumerate(t):
+            c = ord(ch)
+            g = glyphs[c - lo] if 0 <= c - lo < len(glyphs) - 1 else glyphs[-1]
+            ys, xs = np.nonzero(g)
+            for yy, xx in zip(ys, xs):
+                if ox + i * gw + xx < WW and oy + yy < HH:
+                    px[ox + i * gw + xx, oy + yy] = pen
+    return img
+
+def byterun1(row):
+    out, i, n = bytearray(), 0, len(row)
+    while i < n:
+        j = i
+        while j + 1 < n and row[j + 1] == row[i] and j - i < 127:
+            j += 1
+        if j > i:                          # a run of j - i + 1 bytes
+            out += bytes([(257 - (j - i + 1)) & 0xff, row[i]])
+            i = j + 1
+            continue
+        j = i                              # literals up to the next run of 3 or more
+        while j < n and j - i < 128 and not (j + 2 < n and row[j] == row[j + 1] == row[j + 2]):
+            j += 1
+        out += bytes([j - i - 1]) + row[i:j]
+        i = j
+    return out
+
+def ilbm(img, path, comp=0):
     w, h = img.size
     px = img.load()
     rowbytes = ((w + 15) // 16) * 2
@@ -70,9 +159,9 @@ def ilbm(img, path):
             for x in range(w):
                 if (px[x, y] >> p) & 1:
                     row[x >> 3] |= 0x80 >> (x & 7)
-            body += row
+            body += byterun1(row) if comp else row
     pal = img.getpalette()[:12]
-    bmhd = struct.pack(">HHhhBBBBHBBhh", w, h, 0, 0, 2, 0, 0, 0, 0, 1, 1, w, h)
+    bmhd = struct.pack(">HHhhBBBBHBBhh", w, h, 0, 0, 2, 0, comp, 0, 0, 1, 1, w, h)
     camg = struct.pack(">I", 0x29000 | 0x8000)   # PAL hires
     chunks = b"BMHD" + struct.pack(">I", len(bmhd)) + bmhd
     chunks += b"CMAP" + struct.pack(">I", 12) + bytes(pal)
@@ -82,6 +171,14 @@ def ilbm(img, path):
         fh.write(b"FORM" + struct.pack(">I", 4 + len(chunks)) + b"ILBM" + chunks)
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--big":
+        for name, sx, sy, hf, lf in (("1080", 2, 4, (12, 24, 3), (10, 20, 2)), ("720", 1.5, 3, (8, 16, 2), (8, 16, 2))):
+            out = os.path.join(sys.argv[2], "Keyboard-%s.iff" % name)
+            im = draw_big(sx, sy, hf, lf)
+            ilbm(im, out, comp=1)
+            im.convert("RGB").save(out.rsplit(".", 1)[0] + ".png")
+            print("wrote", out, im.size)
+        sys.exit(0)
     out = sys.argv[1] if len(sys.argv) > 1 else "run/Keyboard.iff"
     im = draw()
     ilbm(im, out)

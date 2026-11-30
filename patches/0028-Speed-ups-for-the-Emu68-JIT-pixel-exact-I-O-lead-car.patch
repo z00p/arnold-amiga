@@ -1,6 +1,6 @@
-From dc552f3abf6c0dfce0cea3145a188d7c40ffffa1 Mon Sep 17 00:00:00 2001
+From 895fe8ecba8f6b8ee01a8c5beda0e6c891d481f2 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:32 +0000
+Date: Mon, 30 Nov 2026 22:34:31 +0000
 Subject: [PATCH 28/51] Speed-ups for the Emu68 JIT (pixel-exact); I/O lead
  carried over
 

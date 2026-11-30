@@ -1,6 +1,6 @@
-From bfbd5fbc73b44c2523be4dfd994214def6475cf8 Mon Sep 17 00:00:00 2001
+From f08c3a33f9bf60953defa3b88fb45338cb7fab3f Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:35 +0000
+Date: Mon, 30 Nov 2026 22:34:34 +0000
 Subject: [PATCH 37/51] Speed-ups: no sprite line mask on undrawn lines; I/O
  lead tested first
 

@@ -1,6 +1,6 @@
-From a63ab213ec57e93bccf59101c6deee374c6d9d2a Mon Sep 17 00:00:00 2001
+From b4ae6b22d109b4648133cabcbf2150f6a001d5d0 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:30 +0000
+Date: Mon, 30 Nov 2026 22:34:29 +0000
 Subject: [PATCH 23/51] Plus: skip transparent sprite rows
 
 A hardware sprite row whose 16 pixels are all pen 0 is skipped, and the pixel

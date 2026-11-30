@@ -72,6 +72,18 @@ static int read_tooltypes(STRPTR name, struct SysStart *st)
 	tt = (char *)FindToolType((STRPTR *)dobj->do_ToolTypes, (STRPTR)"USBPADS");
 	if (tt) st->usbpads = (!*tt || atoi(tt)) ? 1 : 0;   /* USBPADS=0|1: lowlevel ports 2-3 (2.1.1; a bare USBPADS means on) */
 #endif
+#ifndef NO_BIGMENU
+	tt = (char *)FindToolType((STRPTR *)dobj->do_ToolTypes, (STRPTR)"BIGMENU");
+	if (tt) st->bigmenu = Sys_ParseBigMenu(tt);   /* BIGMENU=0|1|720|WIDE: the big RTG menu (a bare BIGMENU means on) */
+#endif
+#ifndef NO_RTGMODE
+	tt = (char *)FindToolType((STRPTR *)dobj->do_ToolTypes, (STRPTR)"RTGMODE");
+	if (tt && *tt) { strncpy(st->rtgmode, tt, sizeof st->rtgmode - 1); st->rtgmode[sizeof st->rtgmode - 1] = 0; }   /* RTGMODE=AUTO|<w>x<h>|<ModeID hex>: the RTG play mode */
+#endif
+#ifndef NO_PAD2
+	tt = (char *)FindToolType((STRPTR *)dobj->do_ToolTypes, (STRPTR)"PAD2");
+	if (tt) st->pad2 = Sys_ParsePad2(tt);   /* PAD2=NONE|JOYSTICK|CD32|KTRL: Amiga port 1 as CPC joystick 2 (30 Nov 2026) */
+#endif
 	tt = (char *)FindToolType((STRPTR *)dobj->do_ToolTypes, (STRPTR)"RTGLOCK");
 	if (tt && *tt) st->rtglock = atoi(tt);   /* RTGLOCK=0|1|2: frame lock to the HDMI blank (0 never, 1 with HDMI sound or none, 2 always; rtg17) */
 	tt = (char *)FindToolType((STRPTR *)dobj->do_ToolTypes, (STRPTR)"TONE");
@@ -171,6 +183,12 @@ int Sys_WBStart(int argc, char **argv, struct SysStart *st)
 #ifndef NO_USBPADS
 	st->usbpads = -1;
 #endif
+#ifndef NO_BIGMENU
+	st->bigmenu = -1;
+#endif
+#ifndef NO_PAD2
+	st->pad2 = -1;
+#endif
 	if (argc != 0) return 0;
 	wbs = (struct WBStartup *)argv;
 	if (!wbs || wbs->sm_NumArgs < 1) return 0;
@@ -191,6 +209,12 @@ int Sys_WBStart(int argc, char **argv, struct SysStart *st)
 		pre.fasttape = -1; pre.tapesound = -1; pre.rtg = -1; pre.scan = -1; pre.autotape = -1; pre.hdmisound = -1; pre.rtglock = -1; pre.tone = -1;
 #ifndef NO_USBPADS
 		pre.usbpads = -1;
+#endif
+#ifndef NO_BIGMENU
+		pre.bigmenu = -1;
+#endif
+#ifndef NO_PAD2
+		pre.pad2 = -1;
 #endif
 		if (IconBase && read_tooltypes(wa[1].wa_Name, &pre) && pre.prefs[0]) {
 			char dir[SYS_PATH];
@@ -219,6 +243,15 @@ int Sys_WBStart(int argc, char **argv, struct SysStart *st)
 			if (pre.hdmisound >= 0) st->hdmisound = pre.hdmisound;
 #ifndef NO_USBPADS
 			if (pre.usbpads >= 0) st->usbpads = pre.usbpads;
+#endif
+#ifndef NO_BIGMENU
+			if (pre.bigmenu >= 0) st->bigmenu = pre.bigmenu;
+#endif
+#ifndef NO_RTGMODE
+			if (pre.rtgmode[0]) strcpy(st->rtgmode, pre.rtgmode);
+#endif
+#ifndef NO_PAD2
+			if (pre.pad2 >= 0) st->pad2 = pre.pad2;
 #endif
 			if (pre.rtglock >= 0) st->rtglock = pre.rtglock;
 			if (pre.tone >= 0) st->tone = pre.tone;
@@ -311,6 +344,15 @@ int Sys_Rerun060WB(const struct SysStart *st)
 	if (st->hdmisound >= 0) W("HDMISOUND=%d", st->hdmisound);
 #ifndef NO_USBPADS
 	if (st->usbpads >= 0) W("USBPADS=%d", st->usbpads);
+#endif
+#ifndef NO_BIGMENU
+	if (st->bigmenu >= 0 && st->bigmenu <= 3) W("BIGMENU=%s", Sys_BigMenuWords[st->bigmenu]);
+#endif
+#ifndef NO_RTGMODE
+	if (st->rtgmode[0]) W("RTGMODE=%s", st->rtgmode);
+#endif
+#ifndef NO_PAD2
+	if (st->pad2 >= 0 && st->pad2 < SYS_PAD2_TYPES) W("PAD2=%s", Sys_Pad2Words[st->pad2]);
 #endif
 	if (st->rtglock >= 0) W("RTGLOCK=%d", st->rtglock);
 	if (st->tone >= 0) W("TONE=%d", st->tone);

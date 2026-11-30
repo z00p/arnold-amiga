@@ -1,6 +1,6 @@
-From 443e1be085f9e8656de64b86ff7467107a4da014 Mon Sep 17 00:00:00 2001
+From e3d6de41b9d4e85cb241509b1b0d0e8dc318f27d Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:35 +0000
+Date: Mon, 30 Nov 2026 22:34:33 +0000
 Subject: [PATCH 35/51] Tape: the loading sound, for a host to mix in
 
 The tape signal as sound, as CPCEC does it. While a host sets TapeAudio_On,

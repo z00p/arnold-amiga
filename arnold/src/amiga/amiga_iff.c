@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "amiga_sys.h"
+#include "amiga_bigmenu.h"
 
 static ULONG be32(const UBYTE *p) { return ((ULONG)p[0] << 24) | ((ULONG)p[1] << 16) | ((ULONG)p[2] << 8) | p[3]; }
 static UWORD be16(const UBYTE *p) { return (p[0] << 8) | p[1]; }
@@ -72,8 +73,34 @@ void Sys_ShowPicture(void *screen, const char *name)
 	UBYTE cmap[768];
 	int w, h, ncol, i;
 	ULONG pal[2 + 256 * 3];
+#ifndef NO_BIGMENU
+	/* the big menu: the keyboard drawn sharp at its scale when that picture is beside Arnold
+	 * (Keyboard-1080.iff at 2x4, Keyboard-720.iff at 1.5x3 in the 4:3 middle, made by tools/make_keyboard.py --scale);
+	 * otherwise Keyboard.iff with each pixel a block */
+	{
+		const char *sharp = !Big_On || strcmp(name, "PROGDIR:Keyboard.iff") ? NULL :
+			Big_SX == 2 && Big_SY == 4 ? "PROGDIR:Keyboard-1080.iff" : Big_SX == 3 && Big_DX == 2 ? "PROGDIR:Keyboard-720.iff" : NULL;
+		int big = 0;
+		bm = NULL;
+		if (sharp) {
+			BPTR l = Lock((STRPTR)sharp, ACCESS_READ);   /* quietly: a missing one isn't an error */
+			if (l) { UnLock(l); bm = load_ilbm(sharp, &w, &h, cmap, &ncol); }
+			if (bm && (w > scr->Width || h > scr->Height - scr->BarHeight - 1)) { FreeBitMap(bm); bm = NULL; }
+			if (bm) big = 1;
+		}
+		if (!bm) bm = load_ilbm(name, &w, &h, cmap, &ncol);
+		if (!bm) { Sys_MenuError("Can't load the keyboard picture\n(Keyboard.iff beside Arnold)"); return; }
+		if (big) Sys_Log("menu: big: keyboard picture %s %dx%d", sharp, w, h);
+		/* no sharp one: the picture at the menu's scale, each pixel a block (it stays as it is if it wouldn't fit) */
+		else if (Big_On && (Big_SX > 1 || Big_SY > 1) && w * Big_SX <= scr->Width && h * Big_SY <= scr->Height - scr->BarHeight - 1) {
+			struct BitMap *sc = Big_ScaleBitMap(bm, w, h, bm->Depth);
+			if (sc) { FreeBitMap(bm); bm = sc; w *= Big_SX; h *= Big_SY; }
+		}
+	}
+#else
 	bm = load_ilbm(name, &w, &h, cmap, &ncol);
 	if (!bm) { Sys_MenuError("Can't load the keyboard picture\n(Keyboard.iff beside Arnold)"); return; }
+#endif
 	win = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)scr,
 		WA_Left, (scr->Width - w) / 2 < 0 ? 0 : (scr->Width - w) / 2, WA_Top, scr->BarHeight + 1,
 		WA_Width, w > scr->Width ? scr->Width : w, WA_Height, h,

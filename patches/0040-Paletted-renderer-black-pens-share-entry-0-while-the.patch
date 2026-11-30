@@ -1,6 +1,6 @@
-From 129c15edc243a84646a9ce7ba41c8703b4898fdd Mon Sep 17 00:00:00 2001
+From f1e466328ba98518b908f90cd1519c1a8b788df0 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:37 +0000
+Date: Mon, 30 Nov 2026 22:34:35 +0000
 Subject: [PATCH 40/51] Paletted renderer: black pens share entry 0 while the
  border is black
 

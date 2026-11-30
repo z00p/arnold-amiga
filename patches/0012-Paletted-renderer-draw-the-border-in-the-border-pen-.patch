@@ -1,6 +1,6 @@
-From 6d49419d14d6eab850a81f4ce90f46de049c1ece Mon Sep 17 00:00:00 2001
+From bbdad8d468598ff003cdc54c441fc35c4bb7be3a Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:26 +0000
+Date: Mon, 30 Nov 2026 22:34:25 +0000
 Subject: [PATCH 12/51] Paletted renderer: draw the border in the border pen's
  colour
 

@@ -9,3 +9,9 @@ Source commit: f5678a3 2026-11-20 (branch arnold-2.1-diag, on 46d0975) diagnosti
  6ed835f 2026-11-05 Lag tag: rtg_x_lag_tag / rtg_x_lag_last;
  51b11dc 2026-11-04 RTG_F_VBLANK: page 1 mirrored before each anchor pan (no black frame);
  27f8c86 2026-11-03 RTG_F_VBLANK: robust anchors, calibration period, rtg_x_vbl_next)
+29 Nov 2026: src/rtg_mode.c and the mode-choice part of rtgfw.c / rtgfw.h (rtg_x_hold,
+rtg_x_mode_info, the RTG_MODE_* declarations) taken from master 989a39d (modechoice) onto the copy
+above. One local difference: in rtgfw.c those two functions sit inside #ifndef NO_RTGMODE, so a
+NO_RTGMODE build gives 2.1.1's rtgfw.o. Everything else is byte-identical to its source.
+30 Nov 2026 (Arnold 2.2): two comment lines name the author z00p instead of a first name (rtgfw.c
+line 1245, rtgfw.h line 1); comments only, the objects are unchanged.
