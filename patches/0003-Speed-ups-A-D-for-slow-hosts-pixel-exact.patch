@@ -1,6 +1,6 @@
-From 57146b06d2030372d54ef18422e5e9d51fa84b58 Mon Sep 17 00:00:00 2001
+From 94851957c4cc2f19d0fb7b0cf8123c332f4e9e1d Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:22 +0000
+Date: Mon, 30 Nov 2026 22:34:21 +0000
 Subject: [PATCH 03/51] Speed-ups A-D for slow hosts (pixel-exact)
 
 A: skip cells outside the visible area.  B: cache the pixel longs a cell

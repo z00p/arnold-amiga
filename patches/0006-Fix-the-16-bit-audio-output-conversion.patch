@@ -1,6 +1,6 @@
-From 99a8fb8c42972105c07c2fe521b0f7cbafdde87e Mon Sep 17 00:00:00 2001
+From 09593ad3ac04ca59f47a2da43bce43ee5c7f91d2 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:24 +0000
+Date: Mon, 30 Nov 2026 22:34:22 +0000
 Subject: [PATCH 06/51] Fix the 16-bit audio output conversion
 
 AudioEvent_ConvertToOutputFormat_16BitStereo/Mono read the event buffer as

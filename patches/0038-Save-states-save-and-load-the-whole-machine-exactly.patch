@@ -1,6 +1,6 @@
-From 11a2781d30e0ab631ab56063b3ded9d3872b5bf9 Mon Sep 17 00:00:00 2001
+From 60d30606c60edcb92faabd213199e23027673f19 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:36 +0000
+Date: Mon, 30 Nov 2026 22:34:35 +0000
 Subject: [PATCH 38/51] Save states: save and load the whole machine exactly
 
 cpc/savestate.c: SaveState_Save / SaveState_Load / SaveState_Check for a host,

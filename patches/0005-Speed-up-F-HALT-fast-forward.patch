@@ -1,6 +1,6 @@
-From c535f9022e45e32b8d3d905d320181da54407d8b Mon Sep 17 00:00:00 2001
+From 7ed7715b6854e7f2c24d59c9428d53ad65baab32 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:23 +0000
+Date: Mon, 30 Nov 2026 22:34:22 +0000
 Subject: [PATCH 05/51] Speed-up F: HALT fast-forward
 
 While the Z80 is halted, its cycles are batched up to the next CRTC event that

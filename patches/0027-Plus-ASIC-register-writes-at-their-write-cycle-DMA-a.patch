@@ -1,6 +1,6 @@
-From ad94756731f47eccac49804439ab10af91ee84a0 Mon Sep 17 00:00:00 2001
+From 2b6dedf04de10b25d902c064cf02f28acaf88b3d Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:32 +0000
+Date: Mon, 30 Nov 2026 22:34:30 +0000
 Subject: [PATCH 27/51] Plus: ASIC register writes at their write cycle, DMA at
  HSYNC start
 

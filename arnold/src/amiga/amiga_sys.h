@@ -3,6 +3,10 @@
  * host_amiga.c talks to the Amiga through this small interface only. */
 #ifndef AMIGA_SYS_H
 #define AMIGA_SYS_H
+/* Pad 2 (30 Nov 2026): the second CPC joystick from Amiga port 1 needs the CD32 kit's read */
+#if defined(NO_CD32KIT) && !defined(NO_PAD2)
+#define NO_PAD2
+#endif
 
 /* Display: an 8-plane PAL screen, lores (cw = 384) or hires (cw = 768),
  * double-buffered. The chunky buffer the core renders into is cw x ch; the
@@ -85,6 +89,9 @@ struct SysMenu {
 #ifndef NO_USBPADS
 	int usbpads;             /* USB pads (2.1.1): lowlevel.library ports 2-3 OR'd into the joystick; off by default */
 #endif
+#ifndef NO_PAD2
+	int pad2;                /* Pad 2 (30 Nov 2026), Amiga port 1 = CPC joystick 2: SYS_PAD2_* */
+#endif
 };
 #define SYS_STATE_SLOTS 4
 enum { SYS_MODEL_464 = 0, SYS_MODEL_664, SYS_MODEL_6128, SYS_MODEL_PLUS, SYS_MODEL_GX4000, SYS_MODELS };
@@ -107,6 +114,15 @@ void Sys_ShowPicture(void *screen, const char *name);   /* amiga_iff.c: modal IF
 struct SysStart { char prefs[SYS_PATH], media[SYS_PATH], remap[128]; int menu, hires, tall, wide, nosound, skip, refresh, joykeys, pad, speed, video, model, diskwrite, fasttape, tapesound, rtg, scan; char tape[SYS_PATH]; int autotape, hdmisound, rtglock, tone;
 #ifndef NO_USBPADS
 	int usbpads;
+#endif
+#ifndef NO_BIGMENU
+	int bigmenu;
+#endif
+#ifndef NO_RTGMODE
+	char rtgmode[24];        /* RTGMODE ToolType ("" none) */
+#endif
+#ifndef NO_PAD2
+	int pad2;                /* PAD2 ToolType: SYS_PAD2_*, -1 not given */
 #endif
 };   /* skip -1, refresh 0, others -1: not given */
 int Sys_ParseModel(const char *v);   /* "464" "664" "6128" "PLUS" "GX4000" (any case) -> SYS_MODEL_*, -1 if not one */
@@ -141,12 +157,26 @@ extern int Sys_RtgGrabOn;            /* RTGGRAB (tests): every SNAP also reads t
 extern char Sys_RtgStatus[80];       /* why RTG fell back to AGA, for the next menu's status line ("" none) */
 int  Sys_RtgAvailable(void);         /* an RTG board with an 8-bit CLUT mode (asked once) */
 unsigned long Sys_RtgMenuMode(int *w, int *h);   /* the 8-bit RTG mode for the menu screen (>= 640x256), 0 if none */
+#ifndef NO_BIGMENU
+extern int Sys_BigMenu;              /* big RTG menu (amiga_bigmenu.c): 0 classic, 1 big (1080, else 720), 2 720 only, 3 wide */
+int  Sys_ParseBigMenu(const char *v);   /* "0" "1" "720" "WIDE" "CLASSIC" "BIG" (any case; "" = on) -> 0-3, -1 if not one */
+extern const char *const Sys_BigMenuWords[4];   /* prefs / Shell words of 0-3 */
+#endif
 int  Sys_RtgGrab(const char *name, const unsigned char *chunky, int pitch);   /* RTG mode: show chunky, save the screen as a PNG */
 /* Scanlines on the RTG screen (1.2): Off, Hard 25/50/75% (8-bit), Blended light/normal/strong (32-bit) */
 enum { SYS_SCAN_OFF = 0, SYS_SCAN_H25, SYS_SCAN_H50, SYS_SCAN_H75, SYS_SCAN_BLIGHT, SYS_SCAN_BLEND, SYS_SCAN_BSTRONG, SYS_SCANS };
 extern int Sys_RtgScan;              /* SYS_SCAN_* for the next RTG screen (menu.scan) */
 extern int Sys_RtgDepth;             /* RTGDEPTH=8|16|32 (tests): the RTG screen's depth, 0 = by the scanline setting */
 extern int Sys_RtgScanW, Sys_RtgScanH;   /* SCANMODE=<w>x<h> (tests): the scanline mode size, 0 = 960x540 */
+#ifndef NO_RTGMODE
+/* the RTG play mode choice (29 Nov 2026, issue #2; amiga_sys.c, rtgfw src/rtg_mode.c) */
+extern unsigned long Sys_RtgModePref;   /* the choice kept in the prefs (rtgmode=), 0 = automatic */
+extern unsigned long Sys_RtgModeID;     /* the one used: the choice if usable here, else 0 */
+extern char Sys_RtgModeText[24];        /* "RTG 960x540" / "Automatic" */
+void Sys_RtgModeStart(const char *word);   /* at start, after the prefs: the RTGMODE word (NULL none), then the prefs, then automatic */
+int  Sys_RtgModePick(void *win, void *screen);   /* the ASL requester: 1 picked, 0 cancelled, -1 no RTG board */
+void Sys_RtgModeAuto(void);             /* back to automatic */
+#endif
 extern const char *Sys_ScanWords[SYS_SCANS];   /* prefs words: off 25 50 75 blendlight blend blendstrong */
 extern const char *Sys_ToneWords[3];           /* prefs words of the Sound tone (hdmifilt): bright soft warm */
 int  Sys_ParseScan(const char *v);   /* a prefs word (any case; also hard25..hard75, 0) -> SYS_SCAN_*, -1 if not one */
@@ -202,6 +232,18 @@ void Sys_LagReread(void);
 extern int Sys_UsbPads;
 #endif
 extern int Sys_JoyPortOnly;         /* Sys_ReadJoystick: port 2 only, the USB pads as at the last full read */
+#ifndef NO_PAD2
+/* Pad 2 (30 Nov 2026): Amiga port 1 (the mouse port) as the CPC's second joystick (joystick 1 in the
+ * core: keyboard row 6, the keys 6 5 R T G F, as the CPC's joystick splitter and the Plus/GX4000's
+ * second port). None by default: port 1 is never touched, so the mouse works as ever. Read once a
+ * frame by Sys_ReadJoystick's full read (a CD32 port before a plain read of the other one); the
+ * bits (SYS_JOY_*) in Sys_Pad2Bits. */
+enum { SYS_PAD2_NONE = 0, SYS_PAD2_JOY, SYS_PAD2_CD32, SYS_PAD2_KTRL, SYS_PAD2_TYPES };
+extern int Sys_Pad2Type;
+extern unsigned Sys_Pad2Bits;
+int Sys_ParsePad2(const char *v);   /* "NONE" "JOYSTICK" "CD32" "KTRL" (or "CD32+") or 0-3 -> SYS_PAD2_*, -1 if not one */
+extern const char *const Sys_Pad2Words[SYS_PAD2_TYPES];   /* NONE JOYSTICK CD32 KTRL */
+#endif
 extern long Sys_LateMarginUs;
 extern int Sys_LeadUs;              /* LEAD=us: AGA frames start this long before the VBlank the frame before goes up at (-1: default) */
 extern int Sys_Osd, Sys_OsdSkip;     /* OSD: test-mode label in the picture's corner; skip value it shows */

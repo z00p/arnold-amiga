@@ -1,6 +1,6 @@
-From 4ee0e43537203d1379756ba1d4634dd7c030ba1f Mon Sep 17 00:00:00 2001
+From 970699007dba409c0c2c7f0969a89b922e1d132d Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:21 +0000
+Date: Mon, 30 Nov 2026 22:34:20 +0000
 Subject: [PATCH 01/51] Build the core on big-endian hosts (m68k)
 
 cpcdefs.h defined CPC_LSB_FIRST unconditionally, so a big-endian build had

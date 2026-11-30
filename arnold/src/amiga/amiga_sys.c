@@ -28,7 +28,7 @@
 #include <stdarg.h>
 
 unsigned long __stack = 256 * 1024;   /* libnix: enlarge the stack at start */
-static const char ver[] __attribute__((used)) = "$VER: Arnold 2.1.1 (21.11.2026) Amiga port, GPL-2.0";
+static const char ver[] __attribute__((used)) = "$VER: Arnold 2.2 (30.11.2026) Amiga port, GPL-2.0";
 
 /* ---- diagnostic log ---- */
 static FILE *logf;
@@ -664,9 +664,85 @@ static unsigned long rtg_scan_mode(int depth, int *w, int *h)
 	return id;
 }
 
+#ifndef NO_RTGMODE
+/* The RTG play mode can be chosen (29 Nov 2026, z00p/arnold-amiga#2, as AmiPCEngine 2.1; rtgfw
+ * src/rtg_mode.c): the word RTGMODE=AUTO | <w>x<h> | <ModeID hex> (ToolType or Shell), else the
+ * prefs line rtgmode= if that mode is still on this machine, else automatic (as before: rtgfw's own
+ * choice, or the scanline mode). The menu's "Pick mode..." (ASL requester, only usable modes) and
+ * "Automatic" set it; Save Prefs keeps it. Only the play screen: the menu screen keeps its own choice
+ * (big 1080 / 720, else the classic 8-bit menu). The chosen size is opened in the depth the scanline
+ * setting needs (8-bit, or 32-bit for blended) when the board has that size in it; else in the mode's
+ * own format. A picture bigger than the mode is cut evenly, as for the 960x540 scanline mode. A chosen
+ * mode that doesn't open: automatic for the rest of the session (the prefs keep the choice).
+ * NO_RTGMODE: as 2.1.1 (RTGMODE= only logged). */
+unsigned long Sys_RtgModePref;       /* the choice as kept in the prefs (rtgmode=), 0 = automatic */
+unsigned long Sys_RtgModeID;         /* the one used: the choice if usable here, else 0 */
+char Sys_RtgModeText[24] = "Automatic";   /* "RTG 960x540" / "Automatic", for the menu */
+static int rtgmode_failed;           /* the chosen mode didn't open this session: automatic */
+#define RM_MINW 320                  /* smaller modes aren't offered (the CPC's 320x200 screen) */
+#define RM_MINH 200
+static int mode_group(int f)
+{
+	return f == RTG_FMT_CLUT8 ? 8 : (f == RTG_FMT_RGB565 || f == RTG_FMT_RGB565PC) ? 16 : f >= RTG_FMT_ARGB32 && f <= RTG_FMT_RGBA32 ? 32 : 0;
+}
+static void rtgmode_text(void)
+{
+	if (!Sys_RtgModeID) strcpy(Sys_RtgModeText, "Automatic");
+	else rtg_x_mode_label(Sys_RtgModeID, Sys_RtgModeText, sizeof Sys_RtgModeText);
+}
+void Sys_RtgModeStart(const char *word)
+{
+	int from = 0;
+	if (!word && !Sys_RtgModePref) return;   /* nothing chosen: the RTG libraries aren't touched here */
+	Sys_RtgModeID = rtg_x_mode_resolve(word, Sys_RtgModePref, 0, RM_MINW, RM_MINH, 0, 0, &from);
+	if (from == 1) Sys_RtgModePref = Sys_RtgModeID;   /* the word: Save Prefs keeps it */
+	rtgmode_text();
+	if (word && from != 1) Sys_Log("rtg: RTGMODE=%s: no such usable RTG mode here", word);
+	if (Sys_RtgModePref && !Sys_RtgModeID) Sys_Log("rtg: the saved play mode %08lx isn't on this machine now: automatic (kept in the prefs)", Sys_RtgModePref);
+	Sys_Log("rtg: play mode %s (%08lx, %s)", Sys_RtgModeText, Sys_RtgModeID, from == 1 ? "RTGMODE" : from == 2 ? "prefs" : "automatic");
+}
+int Sys_RtgModePick(void *win, void *screen)
+{
+	unsigned long id;
+	if (!Sys_RtgAvailable()) return -1;
+	id = rtg_x_mode_pick((struct Window *)win, (struct Screen *)screen, Sys_RtgModeID, 0, RM_MINW, RM_MINH, 0, 0, "RTG screen mode for play");
+	if (!id) return 0;
+	Sys_RtgModeID = Sys_RtgModePref = id; rtgmode_failed = 0;
+	rtgmode_text();
+	Sys_Log("rtg: play mode picked: %s (%08lx)", Sys_RtgModeText, id);
+	return 1;
+}
+void Sys_RtgModeAuto(void)
+{
+	Sys_RtgModeID = Sys_RtgModePref = 0; rtgmode_failed = 0;
+	rtgmode_text();
+	Sys_Log("rtg: play mode: automatic");
+}
+/* the chosen mode for this open: in the wanted depth group if the board has that size in it, else
+ * the mode's own (*depth changed); 0 = automatic */
+static unsigned long rtg_chosen_mode(int *depth, int *w, int *h)
+{
+	RtgModeInfo mi;
+	unsigned long id = Sys_RtgModeID;
+	int g;
+	if (!id || rtgmode_failed) return 0;
+	if (!rtg_x_mode_info(id, &mi) || !(g = mode_group(mi.fmt))) { Sys_Log("rtg: play mode %08lx not usable now: automatic", id); return 0; }
+	if (g != *depth) {
+		unsigned long alt = rtg_x_mode_find(mi.w, mi.h, *depth);
+		if (alt) { Sys_Log("rtg: play mode %dx%d: the %d-bit one (%08lx)", (int)mi.w, (int)mi.h, *depth, alt); id = alt; }
+		else { Sys_Log("rtg: play mode %dx%d has no %d-bit form: opened %d-bit", (int)mi.w, (int)mi.h, *depth, g); *depth = g; }
+	}
+	*w = mi.w; *h = mi.h;
+	return id;
+}
+#endif
+
 static int rtg_open_display(int cw, int ch, int hires)
 {
 	int e, sc = Sys_RtgScan > 0 && Sys_RtgScan < SYS_SCANS ? Sys_RtgScan : 0;
+#ifndef NO_RTGMODE
+	unsigned long chosen;
+#endif
 	memset(&rtg_o, 0, sizeof rtg_o);
 	rtg_o.size = sizeof rtg_o; rtg_o.api = RTGFW_API;
 	rtg_o.src_w = cw; rtg_o.src_h = ch; rtg_o.vis_w = cw; rtg_o.vis_h = ch;   /* all of it: no WIDE/TALL crops */
@@ -676,7 +752,23 @@ static int rtg_open_display(int cw, int ch, int hires)
 	if (Sys_RtgDepth == 8 || Sys_RtgDepth == 16 || Sys_RtgDepth == 32) rtg_o.depth = Sys_RtgDepth;
 	if (scan_kind[sc] == RTG_SCAN_BLEND && rtg_o.depth == 8) rtg_o.depth = 16;
 	rtg_o.scan = scan_kind[sc]; rtg_o.scan_pct = scan_pct[sc];
+#ifndef NO_RTGMODE
+	chosen = 0;
+	if (Sys_RtgModeID && Sys_RtgAvailable()) {
+		int mw = 0, mh = 0, d = rtg_o.depth, f = sc ? 2 : 1;
+		chosen = rtg_chosen_mode(&d, &mw, &mh);
+		if (chosen) {
+			if (d == 8 && rtg_o.scan == RTG_SCAN_BLEND) { rtg_o.scan = RTG_SCAN_HARD; Sys_Log("rtg: blended scanlines need 16/32 bits: hard %d%% in this mode", (int)rtg_o.scan_pct); }
+			rtg_o.depth = d; rtg_o.mode_id = chosen;
+			/* what doesn't fit the mode is cut evenly */
+			if (rtg_o.vis_h * rtg_o.aspect_y * f > mh) { rtg_o.vis_h = mh / (rtg_o.aspect_y * f); rtg_o.vis_y = (ch - rtg_o.vis_h) / 2; }
+			if (rtg_o.vis_w * rtg_o.aspect_x * f > mw) { rtg_o.vis_w = mw / (rtg_o.aspect_x * f); rtg_o.vis_x = (cw - rtg_o.vis_w) / 2; }
+		}
+	}
+	if (!chosen && sc && Sys_RtgAvailable()) {
+#else
 	if (sc && Sys_RtgAvailable()) {
+#endif
 		int mw = 0, mh = 0;
 		unsigned long id = rtg_scan_mode(rtg_o.depth, &mw, &mh);
 		if (id) {
@@ -703,6 +795,16 @@ static int rtg_open_display(int cw, int ch, int hires)
 		Sys_Log("rtg: issue1: no vblank timing on this board: the screen reopened as one page, plain direct writes");
 		rtg_o.flags &= ~RTG_F_VBLANK;
 		e = rtg_open(&rtg_o);
+	}
+#endif
+#ifndef NO_RTGMODE
+	if (chosen && (e != RTG_OK || rtg_o.out_mode_id != chosen)) {
+		/* the chosen mode didn't open (rtgfw took its own, or none): automatic, with the picture uncut */
+		Sys_Log("rtg: play mode %08lx did not open (%s): automatic from now on", chosen, e == RTG_OK ? "another mode came" : rtg_error_text(e));
+		if (e == RTG_OK) rtg_close();
+		rtgmode_failed = 1;
+		snprintf(Sys_RtgStatus, sizeof Sys_RtgStatus, "RTG mode %s did not open: Automatic used.", Sys_RtgModeText);
+		return rtg_open_display(cw, ch, hires);
 	}
 #endif
 	if (e != RTG_OK) {

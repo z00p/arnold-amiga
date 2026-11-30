@@ -572,6 +572,21 @@ static void joy_apply(void)
 	for (i = 0; i < 6; i++)
 		if (diff & jk[i].bit) { if (joy & jk[i].bit) CPC_SetKey(jk[i].key); else CPC_ClearKey(jk[i].key); }
 	joy_prev = joy;
+#ifndef NO_PAD2
+	{   /* Pad 2 (30 Nov 2026): Amiga port 1 into the CPC's joystick 2, the core's CPC_JOY1_* keys (row 6:
+		 * 6 5 R T G F, wired to the same matrix lines as those keys on a real CPC); only the bits that
+		 * changed, as above */
+		static const int jk2[6] = { CPC_JOY1_UP, CPC_JOY1_DOWN, CPC_JOY1_LEFT, CPC_JOY1_RIGHT, CPC_JOY1_FIRE1, CPC_JOY1_FIRE2 };
+		static unsigned joy2_prev;
+		unsigned j2 = Sys_Pad2Bits, d2 = j2 ^ joy2_prev;
+		if (d2) {
+			if (keylog) { fprintf(keylog, "joy2 %02x raw %08lx\n", j2, Sys_JoyRaw(0)); fflush(keylog); }
+			for (i = 0; i < 6; i++)
+				if (d2 & jk[i].bit) { if (j2 & jk[i].bit) CPC_SetKey(jk2[i]); else CPC_ClearKey(jk2[i]); }
+			joy2_prev = j2;
+		}
+	}
+#endif
 }
 
 #ifndef NO_JOYREREAD
@@ -700,6 +715,9 @@ static void prefs_load(void)
 #else
 		else if (!strcmp(line, "pad")) Sys_PadType = atoi(v) == 1;
 #endif
+#ifndef NO_PAD2
+		else if (!strcmp(line, "pad2")) { int k = Sys_ParsePad2(v); Sys_Pad2Type = k >= 0 ? k : SYS_PAD2_NONE; }   /* Pad 2: Amiga port 1 */
+#endif
 		else if (!strcmp(line, "speed")) { int k = Sys_ParseSpeed(v); if (k >= 0) menu.speed = k; }
 		else if (!strcmp(line, "video")) { int k = Sys_ParseVideo(v); if (k >= 0) menu.video = k; }
 		else if (!strcmp(line, "model")) { int k = Sys_ParseModel(v); if (k >= 0) menu.model = k; }
@@ -729,6 +747,10 @@ static void prefs_load(void)
 #endif
 #endif
 		else if (!strcmp(line, "scanlines")) { int k = Sys_ParseScan(v); if (k >= 0) menu.scan = k; }
+#ifndef NO_RTGMODE
+		else if (!strcmp(line, "rtgmode"))   /* the RTG play mode (issue #2): auto, or a ModeID in hex ($ or 0x) */
+			Sys_RtgModePref = (v[0] == '$') ? strtoul(v + 1, NULL, 16) : (v[0] == '0' && (v[1] == 'x' || v[1] == 'X')) ? strtoul(v + 2, NULL, 16) : 0;
+#endif
 		else if (!strcmp(line, "tape")) strncpy(menu.tape, v, SYS_PATH - 1);
 	}
 	fclose(f);
@@ -753,6 +775,9 @@ static void prefs_save(void)
 #ifndef NO_USBPADS
 	fprintf(f, "usbpads=%d\n", menu.usbpads);
 #endif
+#ifndef NO_PAD2
+	fprintf(f, "pad2=%d\n", Sys_Pad2Type);
+#endif
 	fprintf(f, "tone=%s\n", Sys_ToneWords[menu.tone >= 0 && menu.tone <= 2 ? menu.tone : 1]);
 	if (rtglock != 1) fprintf(f, "rtglock=%d\n", rtglock);
 	if (Sys_LateMarginUs != 4000) fprintf(f, "lsmargin=%ld\n", Sys_LateMarginUs);
@@ -763,6 +788,9 @@ static void prefs_save(void)
 #endif
 #endif
 	fprintf(f, "scanlines=%s\n", Sys_ScanWords[global_scan > 0 && global_scan < SYS_SCANS ? global_scan : 0]);
+#ifndef NO_RTGMODE
+	if (Sys_RtgModePref) fprintf(f, "rtgmode=$%08lX\n", Sys_RtgModePref); else fprintf(f, "rtgmode=auto\n");
+#endif
 	if (global_remap[0]) fprintf(f, "remap=%s\n", global_remap);
 	fclose(f);
 }
@@ -1342,6 +1370,9 @@ int main(int argc, char **argv)
 {
 	unsigned char *data; unsigned long len;
 	const char *sna = NULL;
+#ifndef NO_RTGMODE
+	const char *rtgmode_word = NULL;   /* RTGMODE= (ToolType or Shell) */
+#endif
 	int i, want_menu = 0, ndisk = 0, action, nosound = 0, hires = 0, tall = 0, wide = 0, media_given = 0, rtg = -1, scan = -1;
 	int load_slot = 0, pending_load = 0;
 	struct SysStart st;
@@ -1381,6 +1412,9 @@ int main(int argc, char **argv)
 		if (st.joykeys >= 0) joykeys = st.joykeys;
 		if (st.remap[0]) remap_parse(st.remap);
 		if (st.pad >= 0) Sys_PadType = st.pad;
+#ifndef NO_PAD2
+		if (st.pad2 >= 0) Sys_Pad2Type = st.pad2;
+#endif
 		if (st.speed >= 0) menu.speed = st.speed;
 		if (st.video >= 0) menu.video = st.video;
 		if (st.model >= 0) menu.model = st.model;
@@ -1391,6 +1425,12 @@ int main(int argc, char **argv)
 		if (st.hdmisound >= 0) menu.hdmisound = st.hdmisound;
 #ifndef NO_USBPADS
 		if (st.usbpads >= 0) menu.usbpads = st.usbpads;
+#endif
+#ifndef NO_BIGMENU
+		if (st.bigmenu >= 0) Sys_BigMenu = st.bigmenu;
+#endif
+#ifndef NO_RTGMODE
+		if (st.rtgmode[0]) rtgmode_word = st.rtgmode;
 #endif
 		if (st.rtglock >= 0) rtglock = st.rtglock;   /* rtg17: RTGLOCK ToolType */
 		if (st.tone >= 0) menu.tone = st.tone;   /* hdmifilt: TONE ToolType */
@@ -1458,6 +1498,9 @@ int main(int argc, char **argv)
 #ifndef NO_CD32KIT
 			else if (!kwcmp(argv[i], "PAD=KTRL") || !kwcmp(argv[i], "PAD=CD32+") || !kwcmp(argv[i], "PAD=2")) Sys_PadType = 2;   /* the low clock */
 #endif
+#ifndef NO_PAD2
+			else if (!kwncmp(argv[i], "PAD2=", 5)) { int k = Sys_ParsePad2(argv[i] + 5); if (k >= 0) Sys_Pad2Type = k; else Sys_Log("PAD2=%s: not NONE, JOYSTICK, CD32 or KTRL", argv[i] + 5); }
+#endif
 			else if (!kwncmp(argv[i], "SPEED=", 6)) { int k = Sys_ParseSpeed(argv[i] + 6); if (k >= 0) menu.speed = k; }
 			else if (!kwncmp(argv[i], "VIDEO=", 6)) { int k = Sys_ParseVideo(argv[i] + 6); if (k >= 0) menu.video = k; }
 			else if (!kwncmp(argv[i], "MODEL=", 6)) { int k = Sys_ParseModel(argv[i] + 6); if (k >= 0) menu.model = k; }
@@ -1472,6 +1515,10 @@ int main(int argc, char **argv)
 #ifndef NO_USBPADS
 			else if (!kwncmp(argv[i], "USBPADS=", 8)) menu.usbpads = atoi(argv[i] + 8) ? 1 : 0;   /* 2.1.1: lowlevel ports 2-3 */
 			else if (!kwcmp(argv[i], "USBPADS")) menu.usbpads = 1;
+#endif
+#ifndef NO_BIGMENU
+			else if (!kwncmp(argv[i], "BIGMENU=", 8)) { int k = Sys_ParseBigMenu(argv[i] + 8); if (k >= 0) Sys_BigMenu = k; }   /* the big RTG menu: 0 1 720 WIDE */
+			else if (!kwcmp(argv[i], "BIGMENU")) Sys_BigMenu = 1;
 #endif
 			else if (!kwncmp(argv[i], "TONE=", 5)) { int k = Sys_ParseTone(argv[i] + 5); if (k >= 0) menu.tone = k; }   /* hdmifilt: Sound tone */
 			else if (!kwcmp(argv[i], "RTG")) rtg = 1;                       /* RTG screen (pilot, 26 Oct 2026) */
@@ -1510,8 +1557,13 @@ int main(int argc, char **argv)
 			else if (!kwcmp(argv[i], "PROFILE") && i + 1 < argc) i++;
 			else if (!kwncmp(argv[i], "PREFS=", 6)) ;
 			else if (!kwcmp(argv[i], "PREFS") && i + 1 < argc) i++;
+#ifndef NO_RTGMODE
+			else if (!kwncmp(argv[i], "RTGMODE=", 8)) rtgmode_word = argv[i] + 8;   /* the RTG play mode (issue #2) */
+			else if (!kwcmp(argv[i], "RTGMODE") && i + 1 < argc) rtgmode_word = argv[++i];
+#else
 			else if (!kwncmp(argv[i], "RTGMODE=", 8)) Sys_Log("RTGMODE= not supported yet: the automatic mode");
 			else if (!kwcmp(argv[i], "RTGMODE") && i + 1 < argc) { i++; Sys_Log("RTGMODE not supported yet: the automatic mode"); }
+#endif
 #endif
 			else if (has_ext(argv[i], ".cpr")) { strncpy(menu.cart, argv[i], SYS_PATH - 1); media_given = 1; }
 			else if (has_ext(argv[i], ".dsk")) { if (!ndisk) menu.diskb[0] = 0; strncpy(ndisk++ ? menu.diskb : menu.diska, argv[i], SYS_PATH - 1); media_given = 1; }
@@ -1531,6 +1583,9 @@ int main(int argc, char **argv)
 	Sys_Log("prefs '%s': sound %d hires %d skip %d refresh %d model %s video %s speed %s cart '%s' fasttape %d tapesound %d", menu.prefs, menu.sound, menu.hires, skip_max, refresh,
 		Sys_ModelNames[menu.model], Sys_VideoNames[menu.video], Sys_SpeedNames[menu.speed], menu.cart, menu.fasttape, menu.tapesound);
 	Sys_VideoMode = menu.video;
+#ifndef NO_RTGMODE
+	Sys_RtgModeStart(rtgmode_word);   /* the word, then the prefs' rtgmode=, then automatic */
+#endif
 	if (script_on) Sys_MakeDir(snapdir);
 	if (nosound) menu.sound = 0;
 	if (hires) menu.hires = 1;
@@ -1578,6 +1633,9 @@ int main(int argc, char **argv)
 			flush_disks("menu");   /* Help: what the game saved goes to the file now */
 			{ extern unsigned long Sys_AudioIrqs(void); Sys_Log("menu (audio interrupts so far %lu)", Sys_AudioIrqs()); }
 			menu.skip = skip_max; menu.refresh = refresh; menu.joykeys = joykeys; menu.pad = Sys_PadType;
+#ifndef NO_PAD2
+			menu.pad2 = Sys_Pad2Type;
+#endif
 			strcpy(menu.remap, remap_str);
 			tape_pos();
 			state_labels();
@@ -1587,6 +1645,9 @@ int main(int argc, char **argv)
 			action = Sys_Menu(&menu);
 			if (strcmp(menu.remap, remap_str)) remap_parse(menu.remap);   /* key map editor / preset */
 			skip_max = menu.skip; refresh = menu.refresh > 0 ? menu.refresh : 1; joykeys = menu.joykeys; Sys_PadType = menu.pad;
+#ifndef NO_PAD2
+			Sys_Pad2Type = menu.pad2;
+#endif
 			Sys_VideoMode = menu.video;
 #ifndef NO_USBPADS
 			Sys_UsbPads = menu.usbpads;

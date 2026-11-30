@@ -1,6 +1,6 @@
-From 63ee40dfadd152002ced7529489a927a9e9e86c0 Mon Sep 17 00:00:00 2001
+From 6c006a7af48acc16328131138a93cb32401c975f Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:38 +0000
+Date: Mon, 30 Nov 2026 22:34:36 +0000
 Subject: [PATCH 42/51] Save states: the VSYNC-cut values in a chunk of their
  own (ARNX)
 

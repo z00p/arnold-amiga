@@ -6,6 +6,9 @@
 #include <hardware/cia.h>
 #include <proto/exec.h>
 #include "amiga_sys.h"
+#ifndef NO_PAD2
+#include <string.h>
+#endif
 
 extern struct Custom custom;
 /* The NDK's struct Custom isn't volatile: at -O2 gcc dropped the 0x6f00 POTGO
@@ -59,6 +62,39 @@ ULONG Sys_JoyRaw(int port) { return port >= 0 && port < 4 ? joy_last_raw[port] :
 #ifndef CD32_CLK
 #define CD32_CLK 3
 #endif
+#ifndef NO_PAD2
+/* Pad 2 (30 Nov 2026): the same read on either port. Port 2: clock = its fire line (CIA-A PRA bit 7),
+ * POTGO $6f00 (pin 5 low, pin 9 input; port 1's pins high), data = POTINP bit 14. Port 1: clock = PRA
+ * bit 6, POTGO $f200 (port 1's pin 5 low and pin 9 input; port 2's pins high), data = bit 10. */
+static unsigned read_cd32_port(UBYTE clk, UWORD mode, UWORD data, int lowclk)
+{
+	volatile UBYTE *pra = &ciaa.ciapra, *ddra = &ciaa.ciaddra;
+	unsigned bits = 0;
+	int i, d;
+	UBYTE img, dummy;
+	Disable();
+	img = *pra | clk;              /* the clock pin at its idle level: high, or low for the low clock */
+	if (lowclk) img &= ~clk;
+	*pra = img;
+	*ddra |= clk;                  /* an output, held there while pin 5 falls (no clock edge) */
+	*pra = img;                    /* again now it is an output (UAE takes its first level from this write) */
+	CUSTOM->potgo = mode;          /* pin 5 low (CD32 mode, the pad latches), pin 9 input */
+	for (d = 0; d < CD32_LATCH; d++) dummy = *pra;
+	for (i = 0; i < 9; i++) {
+		if (!(CUSTOM->potinp & data)) bits |= 1u << i;
+		img ^= clk; *pra = img;       /* the pulse's first half */
+		for (d = 0; d < CD32_CLK; d++) dummy = *pra;
+		img ^= clk; *pra = img;       /* back to idle: the next bit */
+		for (d = 0; d < CD32_CLK; d++) dummy = *pra;
+	}
+	CUSTOM->potgo = 0xff00;        /* pin 5 high again: 2-button mode */
+	*ddra &= ~clk;                 /* fire line back to input */
+	Enable();
+	(void)dummy;
+	return bits;
+}
+#define read_cd32_buttons(lowclk) read_cd32_port(0x80, 0x6f00, 0x4000, (lowclk))
+#else
 static unsigned read_cd32_buttons(int lowclk)
 {
 	volatile UBYTE *pra = &ciaa.ciapra, *ddra = &ciaa.ciaddra;
@@ -86,6 +122,7 @@ static unsigned read_cd32_buttons(int lowclk)
 	(void)dummy;
 	return bits;
 }
+#endif
 #else
 static unsigned read_cd32_buttons(void)
 {
@@ -143,11 +180,69 @@ int Sys_JoyPortOnly;
 int Sys_UsbPads;                    /* menu "USB pads", USBPADS=, prefs usbpads= (2.1.1) */
 #endif
 static unsigned ll_bits;
+#ifndef NO_PAD2
+/* Pad 2 (30 Nov 2026): Amiga port 1 into the CPC's second joystick. SYS_PAD2_NONE (the default): port 1
+ * is never read or driven here (it is the mouse). Joystick: joy0dat, fire 1 on CIA-A PRA bit 6, fire 2
+ * on pin 9 (POTINP bit 10) or pin 5 (bit 8). CD32 pad / KTRL CD32+: the CD32 read on port 1 (normal or
+ * low clock), the buttons mapped as port 2's. Read only by the full read (once a frame): the CPC scans
+ * joystick 2 with the keyboard (row 6), so there is no row-9 moment to read it again at. */
+int Sys_Pad2Type;
+unsigned Sys_Pad2Bits;
+const char *const Sys_Pad2Words[SYS_PAD2_TYPES] = { "NONE", "JOYSTICK", "CD32", "KTRL" };
+int Sys_ParsePad2(const char *v)
+{
+	static const char *const alt[SYS_PAD2_TYPES] = { "OFF", "JOY", "CD32PAD", "CD32+" };
+	char w[12];
+	int i;
+	for (i = 0; v[i] && i < (int)sizeof w - 1; i++) w[i] = (v[i] >= 'a' && v[i] <= 'z') ? v[i] - 32 : v[i];
+	w[i] = 0;
+	if (w[0] >= '0' && w[0] <= '3' && !w[1]) return w[0] - '0';
+	for (i = 0; i < SYS_PAD2_TYPES; i++) if (!strcmp(w, Sys_Pad2Words[i]) || !strcmp(w, alt[i])) return i;
+	return -1;
+}
+static int pad2_logged = -1;
+static unsigned read_port1(void)
+{
+	unsigned m = 0;
+	UWORD j = CUSTOM->joy0dat;
+	if (pad2_logged != Sys_Pad2Type) {
+		static const char *const what[SYS_PAD2_TYPES] = { "not read (the mouse)", "a standard 2-button joystick",
+			"a CD32 pad", "a CD32 pad, the low clock (KTRL CD32+)" };
+		pad2_logged = Sys_Pad2Type;
+		Sys_Log("joystick: port 1 (CPC joystick 2) %s", what[Sys_Pad2Type >= 0 && Sys_Pad2Type < SYS_PAD2_TYPES ? Sys_Pad2Type : 0]);
+	}
+	if (j & 0x0002) m |= SYS_JOY_RIGHT;
+	if (j & 0x0200) m |= SYS_JOY_LEFT;
+	if (((j >> 1) ^ j) & 0x0001) m |= SYS_JOY_DOWN;
+	if (((j >> 9) ^ (j >> 8)) & 0x0001) m |= SYS_JOY_UP;
+	if (Sys_Pad2Type >= SYS_PAD2_CD32) {
+		unsigned b = read_cd32_port(0x40, 0xf200, 0x0400, Sys_Pad2Type == SYS_PAD2_KTRL);
+		joy_last_raw[0] = b;
+		if ((b & 0x7F) == 0x7F) m |= SYS_JOY_FIRE2;   /* all 7: a plain pad (as port 2) */
+		else {
+			if (b & 0x02) m |= SYS_JOY_FIRE1;                    /* red */
+			if (b & (0x01 | 0x04 | 0x08)) m |= SYS_JOY_FIRE2;   /* blue, yellow, green */
+		}
+	} else {
+		if (!(ciaa.ciapra & 0x40)) m |= SYS_JOY_FIRE1;
+		CUSTOM->potgo = 0xff00;
+		if (!(CUSTOM->potinp & 0x0400) || !(CUSTOM->potinp & 0x0100)) m |= SYS_JOY_FIRE2;
+	}
+	return m;
+}
+#endif
 unsigned Sys_ReadJoystick(void)
 {
 	unsigned m = 0;
 	int port;
 	UWORD j = CUSTOM->joy1dat;
+#ifndef NO_PAD2
+	/* a CD32 port is read BEFORE any plain read of the other port (AmiPCEngine 2.4: a plain read of
+	 * port 1 just before the CD32 read of port 2 left a KTRL pad in its joystick mode): a CD32 pad on
+	 * port 1 with a plain stick on port 2 is read first; otherwise port 2 first, port 1 after it */
+	int p1first = !Sys_JoyPortOnly && Sys_Pad2Type >= SYS_PAD2_CD32 && !Sys_PadType;
+	if (p1first) Sys_Pad2Bits = read_port1();
+#endif
 	if (!lowlevel_tried) {
 		lowlevel_tried = 1;
 		LowLevelBase = OpenLibrary((STRPTR)"lowlevel.library", 39);
@@ -191,6 +286,9 @@ unsigned Sys_ReadJoystick(void)
 		/* fire 2 on pin 9 (Amiga standard) or pin 5 (as AmiMSX reads it; some 2-button pads) */
 		if (!(CUSTOM->potinp & 0x4000) || !(CUSTOM->potinp & 0x1000)) m |= SYS_JOY_FIRE2;
 	}
+#ifndef NO_PAD2
+	if (!Sys_JoyPortOnly && !p1first) Sys_Pad2Bits = Sys_Pad2Type > SYS_PAD2_NONE ? read_port1() : 0;
+#endif
 #ifndef NO_USBPADS
 	if (LowLevelBase && !Sys_JoyPortOnly && Sys_UsbPads) {
 #else

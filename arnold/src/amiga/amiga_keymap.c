@@ -21,12 +21,17 @@
 #include <string.h>
 #include "amiga_sys.h"
 #include "keymaplogic.h"
+#include "amiga_bigmenu.h"
 
 extern struct Library *GadToolsBase;   /* opened by amiga_menu.c */
 
 enum { K_PAIRS, K_ADD, K_REMOVE, K_CLEAR, K_CPC, K_PRESET, K_PROMPT, K_OK, K_CANCEL, K_COUNT };
 #define MAXCPC 96
+#ifndef NO_BIGMENU
+#define IW (Big_On ? 560 : 520)   /* interior width; the big screen: room for the whole help line */
+#else
 #define IW 520            /* interior width */
+#endif
 #define LV_Y 14
 #define LV_H 84           /* ten rows of topaz 8 plus the frame */
 #define RAW_HELP 0x5f
@@ -83,7 +88,7 @@ static void text_at(int x, int y, const char *t)
 {
 	struct RastPort *rp = win->RPort;
 	SetAPen(rp, 1); SetBPen(rp, 0); SetDrMd(rp, JAM2);
-	Move(rp, OX + x, OY + y + rp->TxBaseline); Text(rp, (STRPTR)t, strlen(t));
+	Move(rp, OX + BX(x), OY + BY(y) + rp->TxBaseline); Text(rp, (STRPTR)t, strlen(t));
 }
 
 static void draw(void)
@@ -95,7 +100,7 @@ static void draw(void)
 
 static struct Gadget *mk(struct Gadget *g, struct NewGadget *ng, int kind, int id, int x, int y, int w, int h, const char *label, ULONG tag1, ULONG v1, ULONG tag2, ULONG v2)
 {
-	ng->ng_LeftEdge = OX + x; ng->ng_TopEdge = OY + y; ng->ng_Width = w; ng->ng_Height = h;
+	ng->ng_LeftEdge = OX + BX(x); ng->ng_TopEdge = OY + BY(y); ng->ng_Width = BX(w); ng->ng_Height = BY(h);
 	ng->ng_GadgetText = (STRPTR)label; ng->ng_GadgetID = id; ng->ng_Flags = 0;
 	return gad[id] = CreateGadget(kind, g, ng, tag1, v1, tag2, v2, TAG_DONE);
 }
@@ -129,7 +134,11 @@ int Sys_KeyMapEdit(void *screen, void *parent, void *visinfo, char *remap)
 	OX = scr->WBorLeft;
 	OY = scr->WBorTop + scr->Font->ta_YSize + 1;
 	memset(&ng, 0, sizeof ng);
+#ifndef NO_BIGMENU
+	ng.ng_TextAttr = Big_On && Big_Font() ? Big_Font() : &topaz8; ng.ng_VisualInfo = visinfo;   /* the big menu's font on its screen */
+#else
 	ng.ng_TextAttr = &topaz8; ng.ng_VisualInfo = visinfo;
+#endif
 	g = CreateContext(&glist);
 	g = mk(g, &ng, LISTVIEW_KIND, K_PAIRS, 8, LV_Y, 208, LV_H, NULL, GTLV_Labels, (ULONG)&plist, GTLV_ShowSelected, 0);
 	g = mk(g, &ng, BUTTON_KIND, K_ADD, 224, LV_Y, 76, GH, "Add...", TAG_IGNORE, 0, TAG_IGNORE, 0);
@@ -141,15 +150,28 @@ int Sys_KeyMapEdit(void *screen, void *parent, void *visinfo, char *remap)
 	g = mk(g, &ng, BUTTON_KIND, K_OK, 8, PR_Y + 2 * GH + 8, 120, GH + 1, "OK", TAG_IGNORE, 0, TAG_IGNORE, 0);
 	g = mk(g, &ng, BUTTON_KIND, K_CANCEL, IW - 128, PR_Y + 2 * GH + 8, 120, GH + 1, "Cancel", TAG_IGNORE, 0, TAG_IGNORE, 0);
 	if (!g) { FreeGadgets(glist); glist = NULL; return 0; }
+#ifndef NO_BIGMENU
+	w = OX + BX(IW) + scr->WBorRight;
+	h = OY + BY(PR_Y + 2 * GH + 8 + GH + 1 + 5) + scr->WBorBottom;
+#else
 	w = OX + IW + scr->WBorRight;
 	h = OY + PR_Y + 2 * GH + 8 + GH + 1 + 5 + scr->WBorBottom;
+#endif
 	if (pw) {   /* modal: a requester blocks the menu window's gadgets and menus */
 		InitRequester(&req);
 		blocked = Request(&req, pw);
 	}
+#ifndef NO_BIGMENU
+	win = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)scr, WA_Left, ((Big_On ? scr->Width : 640) - w) / 2, WA_Top, scr->BarHeight + 1 + BY(2),
+#else
 	win = OpenWindowTags(NULL, WA_CustomScreen, (ULONG)scr, WA_Left, (640 - w) / 2, WA_Top, scr->BarHeight + 1 + 2,
+#endif
+#ifndef NO_BIGMENU
+		WA_Width, w, WA_Height, h, WA_Title, (ULONG)(Big_On ? "    Edit key map" : "Edit key map"),
+#else
 		WA_Width, w, WA_Height, h, WA_Title, (ULONG)"Edit key map",
-		WA_CloseGadget, TRUE, WA_DragBar, TRUE, WA_DepthGadget, FALSE, WA_Activate, TRUE, WA_SimpleRefresh, TRUE,
+#endif
+		WA_CloseGadget, BIG_SYSGAD(TRUE), WA_DragBar, TRUE, WA_DepthGadget, FALSE, WA_Activate, TRUE, WA_SimpleRefresh, TRUE,
 		WA_Gadgets, (ULONG)glist,
 		WA_IDCMP, IDCMP_GADGETUP | IDCMP_CLOSEWINDOW | IDCMP_REFRESHWINDOW | IDCMP_RAWKEY | LISTVIEWIDCMP | BUTTONIDCMP | TEXTIDCMP,
 		TAG_DONE);
@@ -158,6 +180,9 @@ int Sys_KeyMapEdit(void *screen, void *parent, void *visinfo, char *remap)
 		FreeGadgets(glist); glist = NULL;
 		return 0;
 	}
+#ifndef NO_BIGMENU
+	Big_TitleGadgets(win, 1, 0);
+#endif
 	GT_RefreshWindow(win, NULL);
 	draw();
 	rebuild();
@@ -232,7 +257,11 @@ int Sys_KeyMapEdit(void *screen, void *parent, void *visinfo, char *remap)
 		}
 	}
 	if (ok) KeyMap_Format(pr, npr, remap, KM_STR);
+#ifndef NO_BIGMENU
+	CloseWindow(win); Big_TitleFree(win); win = NULL;
+#else
 	CloseWindow(win); win = NULL;
+#endif
 	if (blocked) EndRequest(&req, pw);
 	FreeGadgets(glist); glist = NULL;
 	return ok;

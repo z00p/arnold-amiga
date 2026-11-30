@@ -1,6 +1,6 @@
-From 65c0543e4b993b15949eaa9cbb296e9d88241c7d Mon Sep 17 00:00:00 2001
+From ea355438a02dd4c9f550049b57d26f777c7f38e9 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Sat, 21 Nov 2026 14:00:41 +0000
+Date: Mon, 30 Nov 2026 22:34:40 +0000
 Subject: [PATCH 49/51] RTG display framework (rtgfw) for the AmigaOS host, MIT
  licence
 
@@ -9,24 +9,26 @@ shared with other Amiga emulator ports: opens an RTG screen in a chosen mode
 and depth, and writes a chunky frame's changed lines into it (8-bit CLUT,
 16 and 32-bit, with optional 2x scanlines). Copyright (c) 2026 Zoopster,
 under the MIT licence (src/amiga/rtgfw/LICENSE), not the GPL: it is a
-separate work, vendored unchanged from its own repository (SOURCE.txt names
-the commit). Only the AmigaOS host uses it; the core does not.
+separate work, vendored from its own repository (SOURCE.txt names the
+commits and the few local differences). Only the AmigaOS host uses it; the core does not.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  src/amiga/rtgfw/LICENSE             |   21 +
- src/amiga/rtgfw/SOURCE.txt          |   11 +
+ src/amiga/rtgfw/SOURCE.txt          |   17 +
  src/amiga/rtgfw/include/rtgfw_p96.h |  128 ++
  src/amiga/rtgfw/src/rtg_conv.c      |  418 ++++++
  src/amiga/rtgfw/src/rtg_conv.h      |   91 ++
- src/amiga/rtgfw/src/rtgfw.c         | 2048 +++++++++++++++++++++++++++
- src/amiga/rtgfw/src/rtgfw.h         |  267 ++++
- 7 files changed, 2984 insertions(+)
+ src/amiga/rtgfw/src/rtg_mode.c      |  197 +++
+ src/amiga/rtgfw/src/rtgfw.c         | 2072 +++++++++++++++++++++++++++
+ src/amiga/rtgfw/src/rtgfw.h         |  293 ++++
+ 8 files changed, 3237 insertions(+)
  create mode 100644 src/amiga/rtgfw/LICENSE
  create mode 100644 src/amiga/rtgfw/SOURCE.txt
  create mode 100644 src/amiga/rtgfw/include/rtgfw_p96.h
  create mode 100644 src/amiga/rtgfw/src/rtg_conv.c
  create mode 100644 src/amiga/rtgfw/src/rtg_conv.h
+ create mode 100644 src/amiga/rtgfw/src/rtg_mode.c
  create mode 100644 src/amiga/rtgfw/src/rtgfw.c
  create mode 100644 src/amiga/rtgfw/src/rtgfw.h
 
@@ -59,10 +61,10 @@ index 0000000..771acb8
 +SOFTWARE.
 diff --git a/src/amiga/rtgfw/SOURCE.txt b/src/amiga/rtgfw/SOURCE.txt
 new file mode 100644
-index 0000000..8d96173
+index 0000000..357fdf9
 --- /dev/null
 +++ b/src/amiga/rtgfw/SOURCE.txt
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,17 @@
 +rtgfw: common RTG display framework (MIT, see LICENSE; Copyright (c) 2026 Zoopster).
 +Vendored copy for Arnold for Amiga's RTG screen. Canonical source: the rtg-framework
 +repository (a separate project). Files are byte-identical copies of its src/ and include/.
@@ -74,6 +76,12 @@ index 0000000..8d96173
 + 6ed835f 2026-11-05 Lag tag: rtg_x_lag_tag / rtg_x_lag_last;
 + 51b11dc 2026-11-04 RTG_F_VBLANK: page 1 mirrored before each anchor pan (no black frame);
 + 27f8c86 2026-11-03 RTG_F_VBLANK: robust anchors, calibration period, rtg_x_vbl_next)
++29 Nov 2026: src/rtg_mode.c and the mode-choice part of rtgfw.c / rtgfw.h (rtg_x_hold,
++rtg_x_mode_info, the RTG_MODE_* declarations) taken from master 989a39d (modechoice) onto the copy
++above. One local difference: in rtgfw.c those two functions sit inside #ifndef NO_RTGMODE, so a
++NO_RTGMODE build gives 2.1.1's rtgfw.o. Everything else is byte-identical to its source.
++30 Nov 2026 (Arnold 2.2): two comment lines name the author z00p instead of a first name (rtgfw.c
++line 1245, rtgfw.h line 1); comments only, the objects are unchanged.
 diff --git a/src/amiga/rtgfw/include/rtgfw_p96.h b/src/amiga/rtgfw/include/rtgfw_p96.h
 new file mode 100644
 index 0000000..abeac8a
@@ -729,12 +737,215 @@ index 0000000..67914ce
 +void rtgc_layout_scan(int vis_w, int vis_h, int ax, int ay, int scr_w, int scr_h, RtgLayout *l);
 +
 +#endif
+diff --git a/src/amiga/rtgfw/src/rtg_mode.c b/src/amiga/rtgfw/src/rtg_mode.c
+new file mode 100644
+index 0000000..945a67c
+--- /dev/null
++++ b/src/amiga/rtgfw/src/rtg_mode.c
+@@ -0,0 +1,197 @@
++/* rtg_mode.c - the user's choice of RTG mode (MIT, see ../LICENSE).
++ *
++ * From AmiPCEngine 2.1 (13 Nov 2026), where the same code is in 68k asm
++ * (asm/rtgmode.s here). The emulator keeps one ModeID in its prefs, 0 meaning
++ * "automatic" (rtg_open's own choice). The user sets it with a word,
++ *   RTGMODE=AUTO | RTGMODE=800x600 | RTGMODE=$50041100 (or 0x50041100)
++ * as a ToolType or on the Shell, or with an ASL screen mode requester from the
++ * emulator's menu. The menu shows rtg_x_mode_label(): "RTG 960x540".
++ * rtg_x_mode_resolve() applies the order: word, then saved prefs, then
++ * automatic; a mode that is gone (another monitor file, another board) is
++ * dropped quietly. rtg_open() itself falls back to its own choice when the
++ * mode can't be opened.
++ *
++ * Only rtg_x_mode_parse() is portable (the host test builds it alone).
++ */
++#include <stdint.h>
++#include <string.h>
++#include <stdio.h>
++#include "rtgfw.h"
++
++static int lower(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
++
++static int hexval(int c)
++{
++	c = lower(c);
++	if (c >= '0' && c <= '9') return c - '0';
++	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
++	return -1;
++}
++
++/* AUTO, <w>x<h> (decimal, x or X) or a ModeID in hex after $ or 0x. Leading and trailing blanks and
++ * quotes are skipped. A ModeID of 0 is not one (0 means automatic in the prefs). */
++int rtg_x_mode_parse(const char *s, uint32_t *id, uint16_t *w, uint16_t *h)
++{
++	const char *e;
++	if (!s) return RTG_MODE_BAD;
++	while (*s == ' ' || *s == '\t' || *s == '"') s++;
++	e = s + strlen(s);
++	while (e > s && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '"' || e[-1] == '\n' || e[-1] == '\r')) e--;
++	if (e - s == 4 && lower(s[0]) == 'a' && lower(s[1]) == 'u' && lower(s[2]) == 't' && lower(s[3]) == 'o')
++		return RTG_MODE_AUTO;
++	if (s < e && (*s == '$' || (e - s > 2 && s[0] == '0' && lower(s[1]) == 'x'))) {
++		uint32_t v = 0;
++		int n = 0;
++		s += *s == '$' ? 1 : 2;
++		for (; s < e; s++, n++) {
++			int d = hexval(*s);
++			if (d < 0 || n >= 8) return RTG_MODE_BAD;
++			v = v << 4 | (uint32_t)d;
++		}
++		if (!n || !v) return RTG_MODE_BAD;
++		if (id) *id = v;
++		return RTG_MODE_ID;
++	}
++	{
++		uint32_t a = 0, b = 0;
++		int na = 0, nb = 0;
++		for (; s < e && *s >= '0' && *s <= '9' && na < 5; s++, na++) a = a * 10 + (uint32_t)(*s - '0');
++		if (!na || s >= e || lower(*s) != 'x') return RTG_MODE_BAD;
++		for (s++; s < e && *s >= '0' && *s <= '9' && nb < 5; s++, nb++) b = b * 10 + (uint32_t)(*s - '0');
++		if (!nb || s != e || !a || !b || a > 65535 || b > 65535) return RTG_MODE_BAD;
++		if (w) *w = (uint16_t)a;
++		if (h) *h = (uint16_t)b;
++		return RTG_MODE_SIZE;
++	}
++}
++
++#if defined(__amigaos__)
++
++#include <exec/types.h>
++#include <utility/hooks.h>
++#include <libraries/asl.h>
++#include <intuition/intuition.h>
++#define ASL_BASE_NAME rtg_AslBase
++#include <proto/exec.h>
++#include <proto/asl.h>
++
++static struct Library *rtg_AslBase;   /* opened only while the requester is up */
++
++static int depth_group(int f)
++{
++	if (f == RTG_FMT_CLUT8) return 8;
++	if (f == RTG_FMT_RGB565 || f == RTG_FMT_RGB565PC) return 16;
++	if (f >= RTG_FMT_ARGB32 && f <= RTG_FMT_RGBA32) return 32;
++	return 0;
++}
++
++int rtg_x_mode_ok(uint32_t id, int depth, int min_w, int min_h, int max_w, int max_h)
++{
++	RtgModeInfo m;
++	int g;
++	if (!id || !rtg_x_mode_info(id, &m)) return 0;
++	g = depth_group(m.fmt);
++	if (!g || (depth && g != depth)) return 0;
++	if (m.w < min_w || m.h < min_h) return 0;
++	if ((max_w && m.w > max_w) || (max_h && m.h > max_h)) return 0;
++	return 1;
++}
++
++uint32_t rtg_x_mode_find(int w, int h, int depth)
++{
++	enum { MAXMODES = 2048 };          /* VideoCore lists about 580 modes, small ones first: read them all */
++	RtgModeInfo *m = (RtgModeInfo *)AllocVec(MAXMODES * sizeof(RtgModeInfo), MEMF_ANY);
++	uint32_t id = 0;
++	int n, i;
++	if (!m) return 0;
++	rtg_x_hold(1);
++	n = rtg_x_modes(m, MAXMODES);
++	rtg_x_hold(0);
++	for (i = 0; i < n && !id; i++) {
++		int g = depth_group(m[i].fmt);
++		if (g && (!depth || g == depth) && m[i].w == w && m[i].h == h) id = m[i].id;
++	}
++	FreeVec(m);
++	return id;
++}
++
++void rtg_x_mode_label(uint32_t id, char *buf, int len)
++{
++	RtgModeInfo m;
++	if (!buf || len < 1) return;
++	if (!id) snprintf(buf, (size_t)len, "Automatic");
++	else if (rtg_x_mode_info(id, &m)) snprintf(buf, (size_t)len, "RTG %dx%d", (int)m.w, (int)m.h);
++	else snprintf(buf, (size_t)len, "RTG $%08lX", (unsigned long)id);
++}
++
++uint32_t rtg_x_mode_resolve(const char *arg, uint32_t saved, int depth, int min_w, int min_h, int max_w, int max_h,
++                            int *from)
++{
++	uint32_t id = 0;
++	uint16_t w = 0, h = 0;
++	int k = arg ? rtg_x_mode_parse(arg, &id, &w, &h) : RTG_MODE_BAD, ok;
++	if (from) *from = 0;
++	if (k == RTG_MODE_AUTO) { if (from) *from = 1; return 0; }
++	if (k == RTG_MODE_SIZE) id = rtg_x_mode_find(w, h, depth);
++	rtg_x_hold(1);
++	if ((k == RTG_MODE_SIZE || k == RTG_MODE_ID) && rtg_x_mode_ok(id, depth, min_w, min_h, max_w, max_h)) {
++		rtg_x_hold(0);
++		if (from) *from = 1;
++		return id;
++	}
++	ok = rtg_x_mode_ok(saved, depth, min_w, min_h, max_w, max_h);
++	rtg_x_hold(0);
++	if (ok) { if (from) *from = 2; return saved; }
++	return 0;
++}
++
++/* the requester's filter: ASL calls it with the hook in a0, the requester in a2 and the ModeID in a1 */
++struct pick_limits { int depth, min_w, min_h, max_w, max_h; };
++
++static ULONG pick_filter(register struct Hook *hk __asm("a0"), register APTR req __asm("a2"),
++                         register ULONG id __asm("a1"))
++{
++	const struct pick_limits *l = (const struct pick_limits *)hk->h_Data;
++	(void)req;
++	return (ULONG)rtg_x_mode_ok(id, l->depth, l->min_w, l->min_h, l->max_w, l->max_h);
++}
++
++uint32_t rtg_x_mode_pick(struct Window *win, struct Screen *scr, uint32_t initial, int depth,
++                         int min_w, int min_h, int max_w, int max_h, const char *title)
++{
++	struct pick_limits l;
++	struct Hook hk;
++	struct ScreenModeRequester *sm;
++	uint32_t id = 0;
++	struct TagItem tags[8];
++	int t = 0;
++	rtg_AslBase = OpenLibrary((CONST_STRPTR)"asl.library", 38);
++	if (!rtg_AslBase) return 0;
++	l.depth = depth; l.min_w = min_w; l.min_h = min_h; l.max_w = max_w; l.max_h = max_h;
++	memset(&hk, 0, sizeof hk);
++	hk.h_Entry = (void *)pick_filter;
++	hk.h_Data = &l;
++	rtg_x_hold(1);
++	if (win) {
++		tags[t].ti_Tag = ASLSM_Window; tags[t++].ti_Data = (ULONG)win;
++		tags[t].ti_Tag = ASLSM_SleepWindow; tags[t++].ti_Data = TRUE;
++	} else if (scr) {
++		tags[t].ti_Tag = ASLSM_Screen; tags[t++].ti_Data = (ULONG)scr;
++	}
++	tags[t].ti_Tag = ASLSM_TitleText; tags[t++].ti_Data = (ULONG)(title ? title : "RTG screen mode");
++	if (initial) { tags[t].ti_Tag = ASLSM_InitialDisplayID; tags[t++].ti_Data = initial; }
++	tags[t].ti_Tag = ASLSM_FilterFunc; tags[t++].ti_Data = (ULONG)&hk;
++	tags[t].ti_Tag = TAG_DONE; tags[t].ti_Data = 0;
++	sm = (struct ScreenModeRequester *)AllocAslRequest(ASL_ScreenModeRequest, tags);
++	if (sm) {
++		if (AslRequest(sm, NULL) && rtg_x_mode_ok(sm->sm_DisplayID, depth, min_w, min_h, max_w, max_h))
++			id = sm->sm_DisplayID;
++		FreeAslRequest(sm);
++	}
++	rtg_x_hold(0);
++	CloseLibrary(rtg_AslBase);
++	rtg_AslBase = NULL;
++	return id;
++}
++
++#endif
 diff --git a/src/amiga/rtgfw/src/rtgfw.c b/src/amiga/rtgfw/src/rtgfw.c
 new file mode 100644
-index 0000000..57f0ed7
+index 0000000..5034d0c
 --- /dev/null
 +++ b/src/amiga/rtgfw/src/rtgfw.c
-@@ -0,0 +1,2048 @@
+@@ -0,0 +1,2072 @@
 +/* rtgfw.c - common RTG display framework, v0 (see rtgfw.h and ../DESIGN.md).
 + *
 + * Written fresh for this framework (MIT, see ../LICENSE); not derived from
@@ -1079,6 +1290,30 @@ index 0000000..57f0ed7
 +	if (opened && !R.open) libs_close();
 +	return n;
 +}
++
++#ifndef NO_RTGMODE   /* Arnold's copy only: NO_RTGMODE leaves the mode choice out (= 2.1.1's rtgfw.o) */
++/* keep the libraries open across many mode calls (the requester's filter runs once per mode) */
++static int lib_hold;
++int rtg_x_hold(int on)
++{
++	if (on) {
++		if (!R.libs_open) { if (libs_open() != RTG_OK) return 0; lib_hold = 1; }
++		return 1;
++	}
++	if (lib_hold && R.libs_open && !R.open) libs_close();
++	lib_hold = 0;
++	return 1;
++}
++
++int rtg_x_mode_info(uint32_t id, RtgModeInfo *m)
++{
++	int ok, opened = 0;
++	if (!R.libs_open) { if (libs_open() != RTG_OK) return 0; opened = 1; }
++	ok = mode_info(id, m);
++	if (opened && !R.open) libs_close();
++	return ok;
++}
++#endif
 +
 +int32_t rtg_query(RTG_REG(RtgCaps *, caps, a0))
 +{
@@ -1955,7 +2190,7 @@ index 0000000..57f0ed7
 +static u64 us_ticks(ULONG us) { return ((u64)us * R.efreq + 500000) / 1000000; }
 +
 +/* The anchor pan: returns the E-clock at the blank start.
-+ * rtg17 (4 Nov 2026), John's black frame flash with the lock and HDMI sound:
++ * rtg17 (4 Nov 2026), z00p's black frame flash with the lock and HDMI sound:
 + * the anchor panned to page 1 (the surround colour, black) and straight back,
 + * and now and then the pan back missed the blank (measured: 0-2 per 45 s,
 + * each a 20 ms wait), so page 1 was on the screen for a whole refresh. Forbid
@@ -2785,11 +3020,11 @@ index 0000000..57f0ed7
 +}
 diff --git a/src/amiga/rtgfw/src/rtgfw.h b/src/amiga/rtgfw/src/rtgfw.h
 new file mode 100644
-index 0000000..141afb5
+index 0000000..2bb4015
 --- /dev/null
 +++ b/src/amiga/rtgfw/src/rtgfw.h
-@@ -0,0 +1,267 @@
-+/* rtgfw.h - common RTG display framework for John's Amiga emulators.
+@@ -0,0 +1,293 @@
++/* rtgfw.h - common RTG display framework for z00p's Amiga emulators.
 + *
 + * v0 (26 Oct 2026): implemented in rtgfw.c (amiga-gcc, m68k-amigaos) and
 + * measured by bench/rtgbench.c. Not used by any emulator yet. See
@@ -3054,6 +3289,32 @@ index 0000000..141afb5
 +extern int  rtg_x_pan_forbid;
 +extern int  rtg_x_pan_flip;     /* RTG_F_VBLANK anchors: one pan to the other page, which is then written to (default 1; 0 = the pan pair, tests) */
 +extern int  rtg_x_pan_mirror;   /* RTG_F_VBLANK anchors: page 1 gets the picture first (default 1; 0 = black page 1, tests) */   /* RTG_F_VBLANK anchors: pan pair under Forbid (default 1; 0 = as before, tests) */   /* us to the next predicted blank, the period (RTG_E_NOTOPEN: not running) */
++
++
++/* ---- mode choice (13 Nov 2026, from AmiPCEngine 2.1; src/rtg_mode.c): the user picks the RTG mode
++ * for play. One word, RTGMODE=AUTO | <w>x<h> | <ModeID in hex, $ or 0x>, as a ToolType or Shell
++ * word; a screen mode requester (ASL, only the modes the emulator can use); a label for the menu
++ * gadget; the ModeID kept in the emulator's prefs (0 = automatic). Pass the result as
++ * RtgOpen.mode_id: rtg_open falls back to its own choice when that mode can't be opened. C only. */
++struct Screen;
++enum { RTG_MODE_BAD = 0, RTG_MODE_AUTO, RTG_MODE_SIZE, RTG_MODE_ID };
++int      rtg_x_mode_parse(const char *s, uint32_t *id, uint16_t *w, uint16_t *h); /* RTG_MODE_*; no OS calls */
++int      rtg_x_hold(int on);                     /* 1: keep the RTG libraries open across calls, 0: let go */
++int      rtg_x_mode_info(uint32_t id, RtgModeInfo *m);  /* 1: an RTG mode (any format), m filled */
++int      rtg_x_mode_ok(uint32_t id, int depth, int min_w, int min_h, int max_w, int max_h);
++                                                        /* 1: an RTG mode of that depth group (0 = any rtgfw can write,
++                                                         * else 8/16/32) and size (max 0 = no limit) */
++uint32_t rtg_x_mode_find(int w, int h, int depth);       /* the first listed mode of that size and depth group, 0 = none */
++uint32_t rtg_x_mode_pick(struct Window *win, struct Screen *scr, uint32_t initial, int depth,
++                         int min_w, int min_h, int max_w, int max_h, const char *title);
++                                                        /* ASL screen mode requester over win (or on scr, or Workbench),
++                                                         * only modes that pass rtg_x_mode_ok; the ModeID, 0 = cancelled
++                                                         * or no asl.library 38 */
++void     rtg_x_mode_label(uint32_t id, char *buf, int len); /* "RTG 960x540"; "Automatic" for 0 */
++uint32_t rtg_x_mode_resolve(const char *arg, uint32_t saved, int depth, int min_w, int min_h, int max_w, int max_h,
++                            int *from);                 /* the play mode: the RTGMODE word wins (AUTO = 0), else the saved
++                                                         * ModeID if still usable, else 0 (automatic). from: 0 automatic,
++                                                         * 1 the word, 2 the saved prefs; an unusable word or saved mode is 0 */
 +
 +#endif
 -- 

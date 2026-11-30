@@ -1,4 +1,4 @@
-/* rtgfw.h - common RTG display framework for John's Amiga emulators.
+/* rtgfw.h - common RTG display framework for z00p's Amiga emulators.
  *
  * v0 (26 Oct 2026): implemented in rtgfw.c (amiga-gcc, m68k-amigaos) and
  * measured by bench/rtgbench.c. Not used by any emulator yet. See
@@ -263,5 +263,31 @@ extern int  rtg_x_pan_lines;    /* RTG_F_VBLANK anchors: pan RyOffset (-1 a page
 extern int  rtg_x_pan_forbid;
 extern int  rtg_x_pan_flip;     /* RTG_F_VBLANK anchors: one pan to the other page, which is then written to (default 1; 0 = the pan pair, tests) */
 extern int  rtg_x_pan_mirror;   /* RTG_F_VBLANK anchors: page 1 gets the picture first (default 1; 0 = black page 1, tests) */   /* RTG_F_VBLANK anchors: pan pair under Forbid (default 1; 0 = as before, tests) */   /* us to the next predicted blank, the period (RTG_E_NOTOPEN: not running) */
+
+
+/* ---- mode choice (13 Nov 2026, from AmiPCEngine 2.1; src/rtg_mode.c): the user picks the RTG mode
+ * for play. One word, RTGMODE=AUTO | <w>x<h> | <ModeID in hex, $ or 0x>, as a ToolType or Shell
+ * word; a screen mode requester (ASL, only the modes the emulator can use); a label for the menu
+ * gadget; the ModeID kept in the emulator's prefs (0 = automatic). Pass the result as
+ * RtgOpen.mode_id: rtg_open falls back to its own choice when that mode can't be opened. C only. */
+struct Screen;
+enum { RTG_MODE_BAD = 0, RTG_MODE_AUTO, RTG_MODE_SIZE, RTG_MODE_ID };
+int      rtg_x_mode_parse(const char *s, uint32_t *id, uint16_t *w, uint16_t *h); /* RTG_MODE_*; no OS calls */
+int      rtg_x_hold(int on);                     /* 1: keep the RTG libraries open across calls, 0: let go */
+int      rtg_x_mode_info(uint32_t id, RtgModeInfo *m);  /* 1: an RTG mode (any format), m filled */
+int      rtg_x_mode_ok(uint32_t id, int depth, int min_w, int min_h, int max_w, int max_h);
+                                                        /* 1: an RTG mode of that depth group (0 = any rtgfw can write,
+                                                         * else 8/16/32) and size (max 0 = no limit) */
+uint32_t rtg_x_mode_find(int w, int h, int depth);       /* the first listed mode of that size and depth group, 0 = none */
+uint32_t rtg_x_mode_pick(struct Window *win, struct Screen *scr, uint32_t initial, int depth,
+                         int min_w, int min_h, int max_w, int max_h, const char *title);
+                                                        /* ASL screen mode requester over win (or on scr, or Workbench),
+                                                         * only modes that pass rtg_x_mode_ok; the ModeID, 0 = cancelled
+                                                         * or no asl.library 38 */
+void     rtg_x_mode_label(uint32_t id, char *buf, int len); /* "RTG 960x540"; "Automatic" for 0 */
+uint32_t rtg_x_mode_resolve(const char *arg, uint32_t saved, int depth, int min_w, int min_h, int max_w, int max_h,
+                            int *from);                 /* the play mode: the RTGMODE word wins (AUTO = 0), else the saved
+                                                         * ModeID if still usable, else 0 (automatic). from: 0 automatic,
+                                                         * 1 the word, 2 the saved prefs; an unusable word or saved mode is 0 */
 
 #endif
