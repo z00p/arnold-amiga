@@ -201,6 +201,9 @@ int Sys_ParsePad2(const char *v)
 	return -1;
 }
 static int pad2_logged = -1;
+#ifndef NO_PAD2ID
+static int pad2_quiet;               /* logged once: port 1 set to a CD32 pad, nothing answering */
+#endif
 static unsigned read_port1(void)
 {
 	unsigned m = 0;
@@ -218,11 +221,26 @@ static unsigned read_port1(void)
 	if (Sys_Pad2Type >= SYS_PAD2_CD32) {
 		unsigned b = read_cd32_port(0x40, 0xf200, 0x0400, Sys_Pad2Type == SYS_PAD2_KTRL);
 		joy_last_raw[0] = b;
+#ifndef NO_PAD2ID
+		/* 15 Dec 2026 (A1200, BASIC typed an endless 6: CPC joystick 2 up): with nothing on port 1,
+		 * or the mouse, joy0dat is the mouse counters, read as directions. A CD32 pad answers the
+		 * read with its ID in the 8th and 9th bits (8th high, 9th low: bits 0x180 = 0x100, as
+		 * padtest); without that answer port 1 gives nothing this frame, directions and buttons
+		 * (a plain stick there: Pad 2 = Joystick). So the old "all 7 = a plain pad" case can't
+		 * come here: all 7 held on a real CD32 pad are all 7 buttons. NO_PAD2ID: as 2.2. */
+		if ((b & 0x180) != 0x100) {
+			if (!pad2_quiet) { pad2_quiet = 1; Sys_Log("joystick: port 1 is set to a CD32 pad but nothing answers as one (raw %03x): port 1 not used until one does", b); }
+			return 0;
+		}
+		if (b & 0x02) m |= SYS_JOY_FIRE1;                    /* red */
+		if (b & (0x01 | 0x04 | 0x08)) m |= SYS_JOY_FIRE2;   /* blue, yellow, green */
+#else
 		if ((b & 0x7F) == 0x7F) m |= SYS_JOY_FIRE2;   /* all 7: a plain pad (as port 2) */
 		else {
 			if (b & 0x02) m |= SYS_JOY_FIRE1;                    /* red */
 			if (b & (0x01 | 0x04 | 0x08)) m |= SYS_JOY_FIRE2;   /* blue, yellow, green */
 		}
+#endif
 	} else {
 		if (!(ciaa.ciapra & 0x40)) m |= SYS_JOY_FIRE1;
 		CUSTOM->potgo = 0xff00;

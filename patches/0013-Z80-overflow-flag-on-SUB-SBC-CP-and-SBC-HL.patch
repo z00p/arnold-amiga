@@ -1,6 +1,6 @@
-From 20415d2b3832f0a3bb70aa8c9434dd043f93b7bb Mon Sep 17 00:00:00 2001
+From 7d381d125eb77f6d5157ad6bba4c7da00ba8d778 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Mon, 30 Nov 2026 22:34:25 +0000
+Date: Wed, 16 Dec 2026 12:35:21 +0000
 Subject: [PATCH 13/51] Z80: overflow flag on SUB, SBC, CP and SBC HL
 
 For A - r the overflow flag must be (A^r)&(A^result)&0x80; the core used

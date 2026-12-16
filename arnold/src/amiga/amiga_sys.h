@@ -52,6 +52,21 @@ void Sys_AudioLock(unsigned long frame_us);   /* sonic16: frames timed to the HD
 void Sys_AudioQueue(const unsigned char *s16stereo, int samples);
 
 void Sys_AudioPause(void);           /* DMA off; the next Sys_AudioQueue restarts it */
+#ifdef SOUNDMENU
+/* The Sound menu (13 Dec 2026, switch SOUNDMENU; amiga_audio.c): Sound Output Paula or AHI in any AHI
+ * mode, on both screens. Sys_AudioAhi asks for AHI before Sys_AudioOpen, in Sys_AudioAhiMode. */
+#define SYS_AHI_HDMI 0x001f0012UL            /* emu68hdmi.audio 16 bit low latency: the old HDMI sound item and HDMISOUND */
+#define SYS_AHI_AGA_TEXT "Sound: AHI (AGA: heard only with the AGA picture on the PiStorm HDMI)"
+extern unsigned long Sys_AudioAhiMode;       /* the AHI audio mode ID; 0 = AHI_DEFAULT_ID (Automatic: AHI Prefs' mode) */
+enum { SYS_SND_OK, SYS_SND_NODEV, SYS_SND_MODE, SYS_SND_STOPPED, SYS_SND_SLOW };
+extern int  Sys_AudioWhy;                    /* why Paula plays although AHI was asked for (SYS_SND_*) */
+extern char Sys_AudioAhiName[48];            /* the mode AHI plays in, after an open that went to AHI */
+int  Sys_AhiAllowed(void);                   /* AHI can run here: a 68040 or 68060 */
+int  Sys_AhiModeName(unsigned long id, char *buf, int len);   /* 1 the mode exists (its name in buf), 0 gone, -1 no ahi.device */
+int  Sys_AhiModePick(void *win, void *screen, unsigned long *id);   /* AHI's mode requester: 1 picked, 0 cancelled, -1 no ahi.device */
+int  Sys_AhiIsHdmi(unsigned long id);   /* 1: the mode (0 = AHI Prefs' default) is the Emu68 HDMI driver's */
+int  Sys_ParseAhiMode(const char *v, int *out, unsigned long *id);  /* AHIMODE=OFF|AUTO|$id|0xid: 1 if valid (out 0 Paula, 1 AHI) */
+#endif
 
 /* The menu screen (amiga_menu.c). Sys_Menu edits m and returns an action. */
 #define SYS_PATH 256
@@ -86,11 +101,19 @@ struct SysMenu {
 	int state_slot;          /* save states (1.4): the slot (1-4) of SYS_MENU_SAVESTATE / SYS_MENU_LOADSTATE */
 	char state_label[4][40]; /* the host's labels for the slots ("Slot 1 (empty)"), shown in the Project menu */
 	int autotape;            /* Auto-start tapes (1.5): Power ON / Reset types the load command and presses a key at "Press PLAY" */
+#ifndef NO_AUTODISK
+	int autodisk;            /* Auto-start disks (2.3): Power ON / Reset types the disk's RUN" or |CPM (the core's AMSDOS autorun) */
+#endif
 #ifndef NO_USBPADS
 	int usbpads;             /* USB pads (2.1.1): lowlevel.library ports 2-3 OR'd into the joystick; off by default */
 #endif
 #ifndef NO_PAD2
 	int pad2;                /* Pad 2 (30 Nov 2026), Amiga port 1 = CPC joystick 2: SYS_PAD2_* */
+#endif
+#ifdef SOUNDMENU
+	int ahiout;              /* Sound Output: 0 Paula (default), 1 AHI (greyed below a 68040: Paula plays) */
+	unsigned long ahimode;   /* AHI Mode: an AHI audio mode ID, 0 = Automatic (AHI Prefs' default) */
+	int ahifail;             /* host: AHI was asked for but Paula played (cleared by a sound change in the menu) */
 #endif
 };
 #define SYS_STATE_SLOTS 4
@@ -112,6 +135,9 @@ void Sys_ShowPicture(void *screen, const char *name);   /* amiga_iff.c: modal IF
 /* Workbench start (amiga_wb.c): fills st from the icon's ToolTypes and a
  * project icon; returns 1 when started from Workbench. */
 struct SysStart { char prefs[SYS_PATH], media[SYS_PATH], remap[128]; int menu, hires, tall, wide, nosound, skip, refresh, joykeys, pad, speed, video, model, diskwrite, fasttape, tapesound, rtg, scan; char tape[SYS_PATH]; int autotape, hdmisound, rtglock, tone;
+#ifndef NO_AUTODISK
+	int autodisk;
+#endif
 #ifndef NO_USBPADS
 	int usbpads;
 #endif
@@ -124,7 +150,23 @@ struct SysStart { char prefs[SYS_PATH], media[SYS_PATH], remap[128]; int menu, h
 #ifndef NO_PAD2
 	int pad2;                /* PAD2 ToolType: SYS_PAD2_*, -1 not given */
 #endif
+#ifdef SOUNDMENU
+	char ahimode[24];        /* AHIMODE ToolType ("" none) */
+#endif
+#ifndef NO_MEDIADIRS
+	char mediadir[3][SYS_PATH];   /* CARTDIR / DISKDIR / TAPEDIR ToolTypes ("" none) */
+#endif
 };   /* skip -1, refresh 0, others -1: not given */
+#ifndef NO_MEDIADIRS
+/* 2.3: where each file requester opens the first time (amiga_menu.c): CARTDIR= DISKDIR= TAPEDIR=
+ * (ToolType, Shell word, cartdir= diskdir= tapedir= prefs lines); "" = PROGDIR:carts / disks / tapes */
+#define SYS_MEDIAKINDS 3
+extern char Sys_MediaDir[SYS_MEDIAKINDS][SYS_PATH];
+extern const char *const Sys_MediaDirWords[SYS_MEDIAKINDS];   /* "CARTDIR" "DISKDIR" "TAPEDIR" */
+void Sys_SetMediaDir(int kind, const char *v);   /* a word's value: PROGDIR: in front of a name without a volume */
+#elif !defined(NO_TYPEFILTER)
+#define SYS_MEDIAKINDS 3
+#endif
 int Sys_ParseModel(const char *v);   /* "464" "664" "6128" "PLUS" "GX4000" (any case) -> SYS_MODEL_*, -1 if not one */
 int Sys_ParseVideo(const char *v);   /* "AUTO" "PAL" "NTSC" or 0-2 -> 0-2, -1 if not one */
 int Sys_ParseSpeed(const char *v);   /* "50" or 0 -> 0, "DISPLAY" or 1 -> 1, -1 if not one */
@@ -158,9 +200,13 @@ extern char Sys_RtgStatus[80];       /* why RTG fell back to AGA, for the next m
 int  Sys_RtgAvailable(void);         /* an RTG board with an 8-bit CLUT mode (asked once) */
 unsigned long Sys_RtgMenuMode(int *w, int *h);   /* the 8-bit RTG mode for the menu screen (>= 640x256), 0 if none */
 #ifndef NO_BIGMENU
-extern int Sys_BigMenu;              /* big RTG menu (amiga_bigmenu.c): 0 classic, 1 big (1080, else 720), 2 720 only, 3 wide */
+extern int Sys_BigMenu;              /* big RTG menu (amiga_bigmenu.c): 0 classic, 1 big (1080, else 720), 2 720 only, 3 wide, 4 the 4:3 area (not NO_WIDEMENU) */
 int  Sys_ParseBigMenu(const char *v);   /* "0" "1" "720" "WIDE" "CLASSIC" "BIG" (any case; "" = on) -> 0-3, -1 if not one */
-extern const char *const Sys_BigMenuWords[4];   /* prefs / Shell words of 0-3 */
+#ifndef NO_WIDEMENU
+extern const char *const Sys_BigMenuWords[5];
+#else
+extern const char *const Sys_BigMenuWords[4];
+#endif   /* prefs / Shell words of 0-3 */
 #endif
 int  Sys_RtgGrab(const char *name, const unsigned char *chunky, int pitch);   /* RTG mode: show chunky, save the screen as a PNG */
 /* Scanlines on the RTG screen (1.2): Off, Hard 25/50/75% (8-bit), Blended light/normal/strong (32-bit) */

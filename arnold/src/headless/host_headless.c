@@ -707,6 +707,19 @@ int main(int argc, char **argv)
 		printf("tape: auto-start (%s)\n", k ==TAPEAUTO_PLUS ? "f1, |TAPE, RUN\"" : k == TAPEAUTO_464 ? "RUN\"" : k ? "|TAPE, RUN\"" : "off");
 	}
 #endif
+#if defined(HAVE_TAPEAUTO) && !defined(NO_AUTODISK)
+	/* Auto-start disks (2.3): AUTODISK=1 with DISKA= as the Amiga host's disk_autostart
+	 * (HW=664/6128/PLUS; the Plus with system.cpr) */
+	if (getenv("AUTODISK") && atoi(getenv("AUTODISK")) && getenv("DISKA") && !TapeAuto_Active()) {
+		extern int AMSDOS_GenerateAutorunCommand(unsigned char *pBuffer, char *AutorunCommand);
+		static unsigned char adbuf[5 * 512]; char cmd[64]; const char *hw = getenv("HW");
+		int plus = !hw || !strcmp(hw, "PLUS"), r;
+		memset(cmd, 0, sizeof cmd);
+		r = AMSDOS_GenerateAutorunCommand(adbuf, cmd);
+		if (r == 0 && TapeAuto_StartDisk(plus, cmd)) { cmd[strcspn(cmd, "\n")] = 0; printf("disk: auto-start (%s%s)\n", plus ? "f1, " : "", cmd); }
+		else { if (plus) TapeAuto_StartDisk(1, ""); printf("disk: no auto-start (autorun %d, '%s')%s\n", r, cmd, plus ? "; f1 for BASIC" : ""); }
+	}
+#endif
 	ffwd_setup();
 	ts_env = getenv("TAPESOUND") && atoi(getenv("TAPESOUND"));
 	dump_disk(0, "DISKDUMP");

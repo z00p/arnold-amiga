@@ -1,6 +1,6 @@
-From e7260ff311cdfc3f78209fab42f75f0eacd8454d Mon Sep 17 00:00:00 2001
+From 3916dd3cdfc09f4ac803b4c170a10ca1e3593278 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Mon, 30 Nov 2026 22:34:28 +0000
+Date: Wed, 16 Dec 2026 12:35:23 +0000
 Subject: [PATCH 20/51] Paletted renderer: keep the palette below 64 entries
 
 The paletted renderer freed its palette only at 224 entries, so a Plus game's

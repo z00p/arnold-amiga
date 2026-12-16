@@ -7,6 +7,10 @@
 #include <proto/exec.h>
 #include <proto/dos.h>
 #include <string.h>
+#ifdef SOUNDMENU
+#include <stdio.h>
+#include <intuition/intuition.h>
+#endif
 #include "amiga_sys.h"
 #include "amiga_sys_priv.h"
 
@@ -59,6 +63,15 @@ static struct Interrupt aud_int, *aud_oldint;
  * the sound to AHI, mode 001f0012 = emu68hdmi.audio 16 bit low latency. SetEnv ArnoldAHI
  * <mode id in hex> tries another mode, on any screen. No AHI or no driver: Paula. */
 int Sys_AudioAhi;
+#ifdef SOUNDMENU
+/* The Sound menu (13 Dec 2026): Sound Output AHI in any mode (Sys_AudioAhiMode, 0 = AHI Prefs' default),
+ * on the AGA and the RTG screen; the ArnoldAHI variable is not read. What happened is kept for the
+ * menu's "Sound: ..." line: Sys_AudioWhy and the mode's name. */
+unsigned long Sys_AudioAhiMode;
+int Sys_AudioWhy;
+char Sys_AudioAhiName[48];
+static int aud_want_period, aud_want_samples, aud_want_int;   /* the last Sys_AudioOpen's: Paula takes over with them */
+#endif
 
 /* Sound tone (hdmifilt, 4 Nov 2026): a low-pass on the sound before it goes out, the same on
  * Paula and HDMI. 0 bright, as made; 1 soft (the default), a 6 dB/oct low-pass at 4.5 kHz
@@ -141,6 +154,10 @@ static void Ahi_Close(void);
 static void Ahi_Queue(const unsigned short *s16, int samples);
 static void Ahi_Pause(void);
 static int ahi_on;
+#ifdef SOUNDMENU
+static int  ahi_stalled(void);
+static void ahi_fallback(void);
+#endif
 #endif
 
 static void aud_feed(void)
@@ -187,6 +204,9 @@ int Sys_AudioOpen(int period, int samples, int audint)
 {
 	int c, b;
 	if (aud_open) return 1;
+#ifdef SOUNDMENU
+	aud_want_period = period; aud_want_samples = samples; aud_want_int = audint;
+#endif
 #ifdef USE_AHI
 	if (Ahi_Open(period, samples)) return 1;
 #endif
@@ -274,6 +294,9 @@ void Sys_AudioQueue(const unsigned char *s16, int samples)
 {
 	int slot;
 #ifdef USE_AHI
+#ifdef SOUNDMENU
+	if (ahi_on && ahi_stalled()) ahi_fallback();   /* AHI stopped: Paula from this block */
+#endif
 	if (ahi_on) { Ahi_Queue((const unsigned short *)s16, samples); return; }
 #endif
 	if (!aud_open) return;
@@ -400,10 +423,21 @@ static int ahi_n, ahi_dev;
 static volatile int ahi_rd, ahi_wr, ahi_run;
 static ULONG ahi_rate;
 static volatile ULONG ahi_base;       /* sonic16: the rate for frames timed to the HDMI refresh (0: ahi_rate) */
+#ifdef SOUNDMENU
+/* the watchdog: SoundFunc runs at each slot's start (a repeat too), so no call in AHI_STALL frames
+ * means AHI stopped; fewer calls than 1 in 4 frames over the run means a mode that mixes in big bursts */
+#define AHI_STALL 25
+static volatile ULONG ahi_hooks;
+static ULONG ahi_seen, ahi_frames, ahi_quiet;
+static int ahi_skip;                  /* Paula taking over: Sys_AudioOpen doesn't try AHI */
+#endif
 static ULONG ahi_sound(register struct Hook *h __asm("a0"), register struct AHIAudioCtrl *c __asm("a2"),
 	register struct AHISoundMessage *m __asm("a1"))
 {
 	if (ahi_run) {
+#ifdef SOUNDMENU
+		ahi_hooks++;
+#endif
 		if (Sys_AudioCount > 0) {
 			AHI_SetSound(0, 0, ahi_rd * ahi_n, ahi_n, c, AHISF_NONE);
 			ahi_rd = (ahi_rd + 1) % AHI_SLOTS;
@@ -421,12 +455,19 @@ static int Ahi_Open(int period, int samples)
 	static struct AHISampleInfo si;
 	char v[16], *p;
 	ULONG mode = 0, maxplay = 0;
+#ifdef SOUNDMENU
+	if (!Sys_AudioAhi || ahi_skip) return 0;
+	mode = Sys_AudioAhiMode;          /* 0 = AHI_DEFAULT_ID */
+	Sys_AudioWhy = SYS_SND_OK; Sys_AudioAhiName[0] = 0;
+	(void)v; (void)p;
+#else
 	if (GetVar((STRPTR)"ArnoldAHI", (STRPTR)v, sizeof(v), GVF_GLOBAL_ONLY) > 0) {
 		for (p = v; *p >= '0'; p++) mode = (mode << 4) | (*p <= '9' ? *p - '0' : (*p | 32) - 'a' + 10);
 	} else if (Sys_AudioAhi)
 		mode = AHI_HDMI_MODE;
 	else
 		return 0;
+#endif
 	if (samples & 1) samples--;
 	ahi_n = samples;
 	ahi_rate = Sys_ChipClock() / period; ahi_base = 0;
@@ -435,7 +476,11 @@ static int Ahi_Open(int period, int samples)
 	if (ahi_port) ahi_io = (struct AHIRequest *)CreateIORequest(ahi_port, sizeof(struct AHIRequest));
 	if (!ahi_buf || !ahi_io) goto fail;
 	ahi_io->ahir_Version = 4;
+#ifdef SOUNDMENU
+	if (OpenDevice((STRPTR)AHINAME, AHI_NO_UNIT, (struct IORequest *)ahi_io, 0)) { Sys_AudioWhy = SYS_SND_NODEV; goto fail; }
+#else
 	if (OpenDevice((STRPTR)AHINAME, AHI_NO_UNIT, (struct IORequest *)ahi_io, 0)) goto fail;
+#endif
 	ahi_dev = 1;
 	AHIBase = (struct Library *)ahi_io->ahir_Std.io_Device;
 	ahi_hook.h_Entry = (ULONG (*)())ahi_sound;
@@ -443,6 +488,10 @@ static int Ahi_Open(int period, int samples)
 		AHIA_SoundFunc, (ULONG)&ahi_hook, TAG_DONE);
 	if (!ahi_ctrl) goto fail;
 	AHI_GetAudioAttrs(AHI_INVALID_ID, ahi_ctrl, AHIDB_MaxPlaySamples, (ULONG)&maxplay, TAG_DONE);
+#ifdef SOUNDMENU
+	if (!AHI_GetAudioAttrs(AHI_INVALID_ID, ahi_ctrl, AHIDB_Name, (ULONG)Sys_AudioAhiName, AHIDB_BufferLen, sizeof Sys_AudioAhiName, TAG_DONE))
+		sprintf(Sys_AudioAhiName, "mode $%08lX", mode);
+#endif
 	si.ahisi_Type = AHIST_S16S;
 	si.ahisi_Address = ahi_buf;
 	si.ahisi_Length = AHI_SLOTS * ahi_n;
@@ -453,10 +502,19 @@ static int Ahi_Open(int period, int samples)
 	ahi_rd = ahi_wr = Sys_AudioCount = 0; ahi_run = 0;
 	memset(&tone_hdmi, 0, sizeof tone_hdmi);
 	ahi_on = 1; aud_open = 1;
+#ifdef SOUNDMENU
+	Sys_Log("audio: AHI mode %08lx (%s), %lu Hz, %d samples a block, max play %lu", mode, Sys_AudioAhiName, ahi_rate, ahi_n, maxplay);
+#else
 	Sys_Log("audio: AHI mode %08lx, %lu Hz, %d samples a block, max play %lu", mode, ahi_rate, ahi_n, maxplay);
+#endif
 	return 1;
 fail:
+#ifdef SOUNDMENU
+	if (Sys_AudioWhy == SYS_SND_OK) Sys_AudioWhy = SYS_SND_MODE;
+	Sys_Log("audio: AHI mode %08lx not available (%s), using Paula", mode, Sys_AudioWhy == SYS_SND_NODEV ? "no ahi.device" : "the mode didn't open");
+#else
 	Sys_Log("audio: AHI mode %08lx not available, using Paula", mode);
+#endif
 	Ahi_Close();
 	return 0;
 }
@@ -515,6 +573,10 @@ static void Ahi_Queue(const unsigned short *s16, int samples)
 
 static void Ahi_Pause(void)
 {
+#ifdef SOUNDMENU
+	if (ahi_run) Sys_Log("audio: AHI paused: %lu sound starts in %lu frames, %lu underruns, %lu drops", (unsigned long)ahi_hooks,
+		(unsigned long)ahi_frames, Sys_AudioUnderruns, Sys_AudioDrops);
+#endif
 	ahi_run = 0;
 	AHI_SetSound(0, AHI_NOSOUND, 0, 0, ahi_ctrl, AHISF_IMM);
 	Disable();
@@ -532,3 +594,190 @@ void Sys_AudioLock(unsigned long frame_us)
 	ahi_base = frame_us && ahi_on ? (ULONG)((unsigned long long)ahi_n * 1000000ULL / frame_us) : 0;
 #endif
 }
+
+#ifdef SOUNDMENU
+/* ---- the Sound menu (13 Dec 2026): at the end of the file, so the functions above keep their
+ * PGO profile numbering ---- */
+int Sys_AhiAllowed(void)
+{
+	return (SysBase->AttnFlags & ((1 << 3) | (1 << 7))) != 0;   /* AFB_68040, AFB_68060 */
+}
+
+/* AHIMODE=OFF | AUTO | $001A0000 | 0x001A0000 */
+int Sys_ParseAhiMode(const char *v, int *out, unsigned long *id)
+{
+	const char *h = NULL;
+	unsigned long x = 0;
+	int n = 0;
+	if (!v) return 0;
+	if ((v[0] | 32) == 'o' && (v[1] | 32) == 'f' && (v[2] | 32) == 'f' && !v[3]) { *out = 0; return 1; }
+	if ((v[0] | 32) == 'a' && (v[1] | 32) == 'u' && (v[2] | 32) == 't' && (v[3] | 32) == 'o' && !v[4]) { *out = 1; *id = 0; return 1; }
+	if (v[0] == '$') h = v + 1;
+	else if (v[0] == '0' && (v[1] | 32) == 'x') h = v + 2;
+	if (!h) return 0;
+	for (; *h; h++, n++) {
+		int c = *h, d = c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1;
+		if (d < 0 || n >= 8) return 0;
+		x = (x << 4) | d;
+	}
+	if (!n) return 0;
+	*out = 1; *id = x;
+	return 1;
+}
+
+#ifdef USE_AHI
+/* AHIBase for the requester and the names: ahi.device opened on its own (a game's open may be up too) */
+static struct MsgPort *ahiq_port;
+static struct AHIRequest *ahiq_io;
+static struct Library *ahiq_saved;
+static int ahiq_open(void)
+{
+	if (!Sys_AhiAllowed()) return 0;
+	ahiq_port = CreateMsgPort();
+	if (ahiq_port) ahiq_io = (struct AHIRequest *)CreateIORequest(ahiq_port, sizeof(struct AHIRequest));
+	if (ahiq_io) {
+		ahiq_io->ahir_Version = 4;
+		if (!OpenDevice((STRPTR)AHINAME, AHI_NO_UNIT, (struct IORequest *)ahiq_io, 0)) {
+			ahiq_saved = AHIBase;
+			AHIBase = (struct Library *)ahiq_io->ahir_Std.io_Device;
+			return 1;
+		}
+		DeleteIORequest((struct IORequest *)ahiq_io); ahiq_io = NULL;
+	}
+	if (ahiq_port) { DeleteMsgPort(ahiq_port); ahiq_port = NULL; }
+	return 0;
+}
+static void ahiq_close(void)
+{
+	CloseDevice((struct IORequest *)ahiq_io);
+	DeleteIORequest((struct IORequest *)ahiq_io); ahiq_io = NULL;
+	DeleteMsgPort(ahiq_port); ahiq_port = NULL;
+	AHIBase = ahiq_saved;   /* back to the game's open (NULL when none) */
+}
+
+int Sys_AhiModeName(unsigned long id, char *buf, int len)
+{
+	char tmp[48];
+	int r;
+	Sys_Log("ahi: looking up mode %08lx", id);
+	if (!ahiq_open()) return -1;
+	if (!buf) { buf = tmp; len = sizeof tmp; }
+	buf[0] = 0;
+	r = id != AHI_DEFAULT_ID && AHI_GetAudioAttrs(id, NULL, AHIDB_Name, (ULONG)buf, AHIDB_BufferLen, len, TAG_DONE) ? 1 : 0;
+	ahiq_close();
+	return r;
+}
+
+int Sys_AhiModePick(void *win, void *screen, unsigned long *id)
+{
+	struct AHIAudioModeRequester *req;
+	struct Window *w = (struct Window *)win;
+	struct Screen *sc = (struct Screen *)screen;
+	int r = 0, rl = 0, rt = 0, rw = 318, rh = 198;
+	if (!ahiq_open()) return -1;
+	if (sc) {   /* 52 characters of the screen's font wide (the longest mode names, e.g. "Emu68 HDMI:HiFi 24 bit
+	             * stereo 48 kHz (low latency)"; a third of the screen cut them, z00p 14 Dec 2026), half of the
+	             * screen high (318 x 198 at least), centred on the menu window */
+		int sw = sc->Width, sh = sc->Height, cx = sw / 2, cy = sh / 2;
+		int fw = sc->RastPort.Font ? sc->RastPort.Font->tf_XSize : 8;
+		if (52 * fw + 48 > rw) rw = 52 * fw + 48;
+		if (sh / 2 > rh) rh = sh / 2;
+		if (rw > sw) rw = sw;
+		if (rh > sh) rh = sh;
+		if (w) { cx = w->LeftEdge + w->Width / 2; cy = w->TopEdge + w->Height / 2; }
+		rl = cx - rw / 2; rt = cy - rh / 2;
+		if (rl + rw > sw) rl = sw - rw;
+		if (rt + rh > sh) rt = sh - rh;
+		if (rl < 0) rl = 0;
+		if (rt < 0) rt = 0;
+	}
+	req = (struct AHIAudioModeRequester *)AHI_AllocAudioRequest(AHIR_Window, (ULONG)win, AHIR_SleepWindow, TRUE,
+		sc ? AHIR_Screen : TAG_IGNORE, (ULONG)sc,
+		AHIR_InitialLeftEdge, rl, AHIR_InitialTopEdge, rt, AHIR_InitialWidth, rw, AHIR_InitialHeight, rh,
+		AHIR_TitleText, (ULONG)"Arnold: AHI Mode", AHIR_InitialAudioID, *id ? *id : AHI_DEFAULT_ID,
+		AHIR_DoMixFreq, FALSE, AHIR_DoDefaultMode, TRUE, TAG_DONE);
+	if (req) {
+		if (AHI_AudioRequest(req, TAG_DONE)) { *id = req->ahiam_AudioID == AHI_DEFAULT_ID ? 0 : req->ahiam_AudioID; r = 1; }
+		AHI_FreeAudioRequest(req);
+	}
+	ahiq_close();
+	return r;
+}
+
+/* AHI Prefs' default mode: the Music unit's (255) ahiup_AudioMode in ENV:Sys/ahi.prefs (AHI_DEFAULT_ID
+ * is for AHI_AllocAudio only); 0 when it can't be read */
+static unsigned long ahi_prefs_mode(void)
+{
+	static UBYTE b[512];
+	unsigned long mode = 0;
+	LONG n = 0, i;
+	BPTR f = Open((STRPTR)"ENV:Sys/ahi.prefs", MODE_OLDFILE);
+	if (!f) return 0;
+	n = Read(f, b, sizeof b);
+	Close(f);
+	if (n < 12 || memcmp(b, "FORM", 4)) return 0;
+	for (i = 12; i + 8 <= n; ) {
+		ULONG len = ((ULONG)b[i + 4] << 24) | ((ULONG)b[i + 5] << 16) | ((ULONG)b[i + 6] << 8) | b[i + 7];
+		if (!memcmp(b + i, "AHIU", 4) && len >= 8 && i + 16 <= n && b[i + 8] == 255) {
+			mode = ((ULONG)b[i + 12] << 24) | ((ULONG)b[i + 13] << 16) | ((ULONG)b[i + 14] << 8) | b[i + 15];
+			break;
+		}
+		if (len > (ULONG)n) break;
+		i += 8 + ((len + 1) & ~1UL);
+	}
+	return mode;
+}
+
+/* the mode (0: AHI Prefs' default) belongs to the Emu68 HDMI driver ("emu68hdmi", any case): only that
+ * one needs the AGA picture on the PiStorm's HDMI to be heard. SND_DRVTEST (WinUAE tests): "uae". */
+#ifdef SND_DRVTEST
+#define AHI_HDMI_DRV "uae"
+#else
+#define AHI_HDMI_DRV "emu68hdmi"
+#endif
+int Sys_AhiIsHdmi(unsigned long id)
+{
+	char drv[32];
+	const char *d = AHI_HDMI_DRV;
+	int i;
+	if (!Sys_AhiAllowed()) return 0;
+	if (!id) id = ahi_prefs_mode();
+	if (!id) return 0;
+	if (!ahiq_open()) return 0;
+	drv[0] = 0;
+	i = AHI_GetAudioAttrs(id, NULL, AHIDB_BufferLen, sizeof drv, AHIDB_Driver, (ULONG)drv, TAG_DONE) ? 1 : 0;
+	ahiq_close();
+	drv[sizeof drv - 1] = 0;
+	Sys_Log("ahi: mode %08lx driver '%s'", id, i ? drv : "?");
+	if (!i) return 0;
+	for (i = 0; d[i]; i++)
+		if ((drv[i] | 32) != d[i]) return 0;
+	return 1;
+}
+
+/* a frame's block for AHI: 1 when AHI has stopped calling SoundFunc */
+static int ahi_stalled(void)
+{
+	if (!ahi_run) { ahi_hooks = ahi_seen = ahi_frames = ahi_quiet = 0; return 0; }
+	ahi_frames++;
+	if (ahi_hooks != ahi_seen) { ahi_seen = ahi_hooks; ahi_quiet = 0; return 0; }
+	return ++ahi_quiet >= AHI_STALL;
+}
+
+/* AHI stopped during the game: Paula plays from here (the next Continue tries AHI again) */
+static void ahi_fallback(void)
+{
+	Sys_AudioWhy = ahi_hooks * 4 < ahi_frames ? SYS_SND_SLOW : SYS_SND_STOPPED;
+	Sys_Log("audio: AHI %s (%lu sound starts in %lu frames): Paula takes over",
+		Sys_AudioWhy == SYS_SND_SLOW ? "too slow" : "stopped", (unsigned long)ahi_hooks, (unsigned long)ahi_frames);
+	Ahi_Close();
+	ahi_skip = 1;
+	Sys_AudioOpen(aud_want_period, aud_want_samples, aud_want_int);
+	ahi_skip = 0;
+}
+#else
+int Sys_AhiModeName(unsigned long id, char *buf, int len) { (void)id; if (buf && len) buf[0] = 0; return -1; }
+int Sys_AhiModePick(void *win, void *screen, unsigned long *id) { (void)win; (void)screen; (void)id; return -1; }
+int Sys_AhiIsHdmi(unsigned long id) { (void)id; return 0; }
+#endif
+#endif

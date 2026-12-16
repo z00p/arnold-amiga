@@ -1,6 +1,6 @@
-From 03c549a4fa350cb5a6ead44cb598904c982ed467 Mon Sep 17 00:00:00 2001
+From dce2c737285e5545f1f7784ba993eda365e104e4 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Mon, 30 Nov 2026 22:34:28 +0000
+Date: Wed, 16 Dec 2026 12:35:23 +0000
 Subject: [PATCH 21/51] Plus: table-driven horizontal soft scroll
 
 The per-pixel shift in Render_ScrollGraphicsData moves each input bit to a

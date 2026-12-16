@@ -42,6 +42,10 @@ static int global_fasttape = 1;       /* Fast tape: prefs fasttape=, FASTTAPE=; 
 static int global_tapesound;   /* Tape sound (25 Oct 2026): prefs tapesound=, TAPESOUND=; per game too */
 static int global_autotape = 1;   /* Auto-start tapes (1.5): prefs autotape=, AUTOTAPE=; per game too */
 static int autotape_arg = -1;     /* AUTOTAPE= given (a key script run auto-starts only with AUTOTAPE=1) */
+#ifndef NO_AUTODISK
+static int global_autodisk = 1;   /* Auto-start disks (2.3): prefs autodisk=, AUTODISK=; per game too */
+static int autodisk_arg = -1;     /* AUTODISK= given (a key script run auto-starts only with AUTODISK=1) */
+#endif
 static int global_scan;        /* RTG scanlines (1.2): prefs scanlines=, SCANLINES=; per game too */
 /* Tapes (24 Oct 2026). The core plays a .cdt (cpc/tzxold.c) while the motor
  * runs: port B bit 7 follows the pulses, timed by the Z80's cycles. Fast tape:
@@ -433,7 +437,9 @@ unsigned long Host_GetCurrentTimeInMilliseconds(void) { return Sys_Millis(); }
 static unsigned joy_prev;
 
 /* Keyboard as joystick (16 Oct 2026). joykeys: 0 = off (the keyboard is the CPC
- * keyboard; Space also gives fire 2 and Right Alt is fire 2), 1 = cursor keys
+ * keyboard; Right Alt is fire 2; Space is only the CPC Space since 15 Dec 2026, NO_SPACEFIRE:
+ * as 2.2, where Space also pressed fire 2 and the 6128 Plus firmware typed a Z for it in BASIC,
+ * its key table turning the row 9 fire bits into Z / X), 1 = cursor keys
  * move, Z / Ctrl fire 1, X / Space fire 2, 2 = QAOP move, Space fire 1, M fire 2,
  * 3 (1.2) = cursors move, X / Space fire 1, Z / Ctrl fire 2 (mode 1's fire keys
  * swapped: R-Type reads fire 1 only, so charging the beam needs X).
@@ -450,7 +456,10 @@ static const struct { unsigned char mode, code; unsigned bit; } joykey_map[] = {
 	{2, 0x40, SYS_JOY_FIRE1}, {2, 0x37, SYS_JOY_FIRE2},
 	{3, 0x4c, SYS_JOY_UP}, {3, 0x4d, SYS_JOY_DOWN}, {3, 0x4f, SYS_JOY_LEFT}, {3, 0x4e, SYS_JOY_RIGHT},
 	{3, 0x32, SYS_JOY_FIRE1}, {3, 0x40, SYS_JOY_FIRE1}, {3, 0x31, SYS_JOY_FIRE2}, {3, 0x63, SYS_JOY_FIRE2},
-	{0, 0x40, SYS_JOY_FIRE2}, {1, 0x65, SYS_JOY_FIRE2}, {2, 0x65, SYS_JOY_FIRE2}, {3, 0x65, SYS_JOY_FIRE2}, {0, 0x65, SYS_JOY_FIRE2},
+#ifdef NO_SPACEFIRE
+	{0, 0x40, SYS_JOY_FIRE2},
+#endif
+	{1, 0x65, SYS_JOY_FIRE2}, {2, 0x65, SYS_JOY_FIRE2}, {3, 0x65, SYS_JOY_FIRE2}, {0, 0x65, SYS_JOY_FIRE2},
 };
 /* returns 1 if the key belongs to the joystick only (no CPC key) */
 static int joykey(int code, int down)
@@ -461,7 +470,7 @@ static int joykey(int code, int down)
 			if (down) kb_joy |= joykey_map[i].bit; else kb_joy &= ~joykey_map[i].bit;
 			hit = 1;
 		}
-	if (hit && (joykeys != 0 || code == 0x65)) only = 1;   /* off: Space stays the CPC Space too */
+	if (hit && (joykeys != 0 || code == 0x65)) only = 1;   /* off: Right Alt is fire 2 only */
 	return only;
 }
 
@@ -694,6 +703,13 @@ static unsigned char *cart_data;      /* kept: the core may refer to it */
 #ifndef NO_LUPA
 static int prefs_rtg_seen;            /* Lupa: the prefs file set rtg= (it comes before ENV:AmiEmu/Display) */
 #endif
+#ifdef SOUNDMENU
+static int prefs_snd_seen;            /* the prefs file set soundout= (1) / ahimode= (2) */
+static unsigned long prefs_ahimode;   /* its AHI mode: AHIMODE= with a mode that is gone falls back to it */
+static int snd_report;                /* a game ran: the next menu says what the sound played on */
+static void sound_start(const char *word);
+static void sound_report(void);
+#endif
 static void prefs_load(void)
 {
 	FILE *f = fopen(menu.prefs, "r");
@@ -728,12 +744,19 @@ static void prefs_load(void)
 		else if (!strcmp(line, "fasttape")) menu.fasttape = atoi(v) ? 1 : 0;
 		else if (!strcmp(line, "tapesound")) menu.tapesound = atoi(v) ? 1 : 0;
 		else if (!strcmp(line, "autotape")) menu.autotape = atoi(v) ? 1 : 0;
+#ifndef NO_AUTODISK
+		else if (!strcmp(line, "autodisk")) menu.autodisk = atoi(v) ? 1 : 0;
+#endif
 #ifndef NO_LUPA
 		else if (!strcmp(line, "rtg")) { menu.rtg = atoi(v) ? 1 : 0; prefs_rtg_seen = 1; }
 #else
 		else if (!strcmp(line, "rtg")) menu.rtg = atoi(v) ? 1 : 0;
 #endif
 		else if (!strcmp(line, "hdmisound")) menu.hdmisound = atoi(v) ? 1 : 0;
+#ifdef SOUNDMENU
+		else if (!strcmp(line, "soundout")) { menu.ahiout = !kwcmp(v, "AHI") || atoi(v) == 1; prefs_snd_seen |= 1; }   /* paula | ahi */
+		else if (!strcmp(line, "ahimode")) { int o; unsigned long id = 0; if (Sys_ParseAhiMode(v, &o, &id) && o) { menu.ahimode = id; prefs_snd_seen |= 2; } }   /* auto | $id */
+#endif
 #ifndef NO_USBPADS
 		else if (!strcmp(line, "usbpads")) menu.usbpads = atoi(v) ? 1 : 0;
 #endif
@@ -752,8 +775,19 @@ static void prefs_load(void)
 			Sys_RtgModePref = (v[0] == '$') ? strtoul(v + 1, NULL, 16) : (v[0] == '0' && (v[1] == 'x' || v[1] == 'X')) ? strtoul(v + 2, NULL, 16) : 0;
 #endif
 		else if (!strcmp(line, "tape")) strncpy(menu.tape, v, SYS_PATH - 1);
+#ifndef NO_MEDIADIRS
+		else if (!strcmp(line, "cartdir")) Sys_SetMediaDir(0, v);   /* 2.3: where the requesters open first (CARTDIR= etc.) */
+		else if (!strcmp(line, "diskdir")) Sys_SetMediaDir(1, v);
+		else if (!strcmp(line, "tapedir")) Sys_SetMediaDir(2, v);
+#endif
 	}
 	fclose(f);
+#ifdef SOUNDMENU
+	/* a prefs file of 2.2 or before: Paula, or with hdmisound=1 AHI in the HDMI mode */
+	if (!(prefs_snd_seen & 1) && menu.hdmisound > 0) { menu.ahiout = 1; if (!(prefs_snd_seen & 2)) menu.ahimode = SYS_AHI_HDMI; }
+	menu.hdmisound = -1;              /* from here: the HDMISOUND word / ToolType, if given */
+	prefs_ahimode = menu.ahimode;
+#endif
 }
 
 static void prefs_save(void)
@@ -771,7 +805,16 @@ static void prefs_save(void)
 	fprintf(f, "fasttape=%d\ntape=%s\n", global_fasttape, menu.tape);
 	fprintf(f, "tapesound=%d\n", global_tapesound);
 	fprintf(f, "autotape=%d\n", global_autotape);
+#ifndef NO_AUTODISK
+	fprintf(f, "autodisk=%d\n", global_autodisk);
+#endif
+#ifdef SOUNDMENU
+	fprintf(f, "hdmisound=%d\n", menu.ahiout && menu.ahimode == SYS_AHI_HDMI ? 1 : 0);   /* what 2.2 reads */
+	fprintf(f, "soundout=%s\n", menu.ahiout ? "ahi" : "paula");
+	if (menu.ahimode) fprintf(f, "ahimode=$%08lX\n", menu.ahimode); else fprintf(f, "ahimode=auto\n");
+#else
 	fprintf(f, "hdmisound=%d\n", menu.hdmisound);
+#endif
 #ifndef NO_USBPADS
 	fprintf(f, "usbpads=%d\n", menu.usbpads);
 #endif
@@ -792,6 +835,11 @@ static void prefs_save(void)
 	if (Sys_RtgModePref) fprintf(f, "rtgmode=$%08lX\n", Sys_RtgModePref); else fprintf(f, "rtgmode=auto\n");
 #endif
 	if (global_remap[0]) fprintf(f, "remap=%s\n", global_remap);
+#ifndef NO_MEDIADIRS
+	if (Sys_MediaDir[0][0]) fprintf(f, "cartdir=%s\n", Sys_MediaDir[0]);   /* only when set (default: PROGDIR:carts etc.) */
+	if (Sys_MediaDir[1][0]) fprintf(f, "diskdir=%s\n", Sys_MediaDir[1]);
+	if (Sys_MediaDir[2][0]) fprintf(f, "tapedir=%s\n", Sys_MediaDir[2]);
+#endif
 	fclose(f);
 }
 
@@ -832,6 +880,9 @@ static void game_setting(const char *key, const char *v)
 	else if (!strcmp(key, "fasttape")) menu.fasttape = atoi(v) ? 1 : 0;
 	else if (!strcmp(key, "tapesound")) menu.tapesound = atoi(v) ? 1 : 0;
 	else if (!strcmp(key, "autotape")) menu.autotape = atoi(v) ? 1 : 0;
+#ifndef NO_AUTODISK
+	else if (!strcmp(key, "autodisk")) menu.autodisk = atoi(v) ? 1 : 0;
+#endif
 }
 static void db_setting(const char *key, const char *v, void *u) { (void)u; game_setting(key, v); }
 
@@ -845,6 +896,9 @@ static void game_prefs_apply(void)
 	menu.sound = global_sound; menu.hires = global_hires; menu.game_prefs = 0; menu.tall = global_tall; menu.wide = global_wide; menu.rtg = global_rtg;
 	menu.diskwrite = global_diskwrite;
 	menu.fasttape = global_fasttape; menu.tapesound = global_tapesound; menu.scan = global_scan; menu.autotape = global_autotape;
+#ifndef NO_AUTODISK
+	menu.autodisk = global_autodisk;
+#endif
 	joykeys = global_joykeys;
 	if (strcmp(remap_str, global_remap)) remap_parse(global_remap);
 	game_prefs_name(name);
@@ -867,6 +921,9 @@ static void game_prefs_save(void)
 	if (menu.fasttape != global_fasttape) fprintf(f, "fasttape=%d\n", menu.fasttape);
 	if (menu.tapesound != global_tapesound) fprintf(f, "tapesound=%d\n", menu.tapesound);
 	if (menu.autotape != global_autotape) fprintf(f, "autotape=%d\n", menu.autotape);
+#ifndef NO_AUTODISK
+	if (menu.autodisk != global_autodisk) fprintf(f, "autodisk=%d\n", menu.autodisk);
+#endif
 	if (menu.scan != global_scan) fprintf(f, "scanlines=%s\n", Sys_ScanWords[menu.scan > 0 && menu.scan < SYS_SCANS ? menu.scan : 0]);
 	fclose(f);
 	menu.game_prefs = 1;
@@ -881,6 +938,9 @@ static void game_prefs_forget(void)
 	menu.sound = global_sound; menu.hires = global_hires; joykeys = global_joykeys; menu.tall = global_tall; menu.wide = global_wide; menu.rtg = global_rtg;
 	menu.diskwrite = global_diskwrite;
 	menu.fasttape = global_fasttape; menu.tapesound = global_tapesound; menu.scan = global_scan; menu.autotape = global_autotape;
+#ifndef NO_AUTODISK
+	menu.autodisk = global_autodisk;
+#endif
 	remap_parse(global_remap);
 }
 
@@ -1012,6 +1072,40 @@ static void tape_autostart(const char *why)
 	TapeAuto_Start(kind);
 	Sys_Log("tape: auto-start on %s: %s", why, kind == TAPEAUTO_464 ? "RUN\"" : kind == TAPEAUTO_PLUS ? "f1, |TAPE, RUN\"" : "|TAPE, RUN\"");
 }
+
+#ifndef NO_AUTODISK
+/* Auto-start disks (2.3; asked for by Lupa's author, for Lupa launchers): after Power ON, or a
+ * Reset, with a disk in drive A on a 664, 6128 or Plus (the Plus only with the
+ * system cartridge: f1 for BASIC first), the core's AMSDOS autorun (the
+ * Windows Arnold's: cpc/amsdos.c) reads the disk's directory and gives RUN"
+ * with the program to run, or |CPM for a boot disk; tapeauto.c types it. A
+ * disk with no program it can pick (none, or two that look the same) is left
+ * at BASIC (the Plus gets f1 for it, so its menu doesn't time out into the
+ * cartridge's game). A tape being auto-started goes first; key script runs
+ * (tests) only with AUTODISK=1. */
+#include "../cpc/amsdos.h"
+static void disk_autostart(const char *why)
+{
+	static unsigned char buf[5 * 512];   /* the core wants at least 5 sectors */
+	char cmd[64];
+	int model = menu.running_model, r;
+	const char *c = menu.cart, *e = c + strlen(c);
+	if (TapeAuto_Active()) return;
+	if (!menu.autodisk || !disk_in[0][0] || (script_on && autodisk_arg != 1)) return;
+	if (model != SYS_MODEL_664 && model != SYS_MODEL_6128 && model != SYS_MODEL_PLUS) return;   /* the 464 and GX4000 have no disc drive */
+	if (model == SYS_MODEL_PLUS && !(e - c >= 10 && !kwcmp(e - 10, "SYSTEM.CPR"))) return;   /* a game cartridge starts itself */
+	memset(cmd, 0, sizeof cmd);
+	r = AMSDOS_GenerateAutorunCommand(buf, cmd);
+	if (r != AUTORUN_OK || !TapeAuto_StartDisk(model == SYS_MODEL_PLUS, cmd)) {
+		const char *no = r == AUTORUN_TOO_MANY_POSSIBILITIES ? "more than one program could be the one" : r != AUTORUN_OK ? "no program found" : "can't type the name";
+		if (model == SYS_MODEL_PLUS) { TapeAuto_StartDisk(1, ""); Sys_Log("disk: no auto-start on %s: %s; f1 for BASIC", why, no); }
+		else Sys_Log("disk: no auto-start on %s: %s", why, no);
+		return;
+	}
+	cmd[strcspn(cmd, "\n")] = 0;
+	Sys_Log("disk: auto-start on %s: %s%s", why, model == SYS_MODEL_PLUS ? "f1, " : "", cmd);
+}
+#endif
 
 /* System ROMs of the plain CPCs (19 Oct 2026), from the drawer like
  * system.cpr: roms/cpc464, cpc664, cpc6128 (os.rom, basic.rom) and
@@ -1271,6 +1365,9 @@ static int power_on(void)
 	apply_disks();
 	apply_tape(1);   /* the tape from the start */
 	tape_autostart("power on");
+#ifndef NO_AUTODISK
+	disk_autostart("power on");
+#endif
 	return 1;
 }
 
@@ -1322,16 +1419,28 @@ static int open_emulation(void)
 			fus = speed ? Sys_DisplayFrameUs : (unsigned long)(444ULL * period * 1000000ULL / clk);
 		}
 		Sys_SetPacing(timer, fus);
+#ifdef SOUNDMENU
+		/* Sound Output AHI (the Sound menu): on either screen, in the chosen mode; a 68040 or 68060.
+		 * AHI wanted but Paula plays (no driver, another program has it, it stopped): try again on each Continue */
+		ahi = menu.ahiout && Sys_AhiAllowed();
+		if (audio_open && (period != aud_period || audint != aud_int || ahi != Sys_AudioAhi || (ahi && (!Sys_AudioAhiOn() || menu.ahimode != Sys_AudioAhiMode)))) { Sys_AudioClose(); audio_open = 0; }
+		aud_period = period; aud_int = audint; Sys_AudioAhi = ahi; Sys_AudioAhiMode = menu.ahimode;
+#else
 		ahi = menu.hdmisound && Sys_RtgActive;
 		/* HDMI wanted but Paula plays (another program had the driver): try again on each Continue */
 		if (audio_open && (period != aud_period || audint != aud_int || ahi != Sys_AudioAhi || (ahi && !Sys_AudioAhiOn()))) { Sys_AudioClose(); audio_open = 0; }
 		aud_period = period; aud_int = audint; Sys_AudioAhi = ahi;
+#endif
 	}
 	Sys_AudioTone = menu.tone;   /* hdmifilt: the sound's low-pass, Paula and HDMI, from this Continue */
 	if (menu.sound && !audio_open && Sys_AudioOpen(aud_period, AUD_SAMPLES, aud_int)) {
 		audio_open = 1; CPC_SetAudioActive(TRUE);
+#ifdef SOUNDMENU
+		menu.ahifail = Sys_AudioAhi && !Sys_AudioAhiOn();   /* the menu after the game says why (sound_report) */
+#else
 		menu.hdmifail = Sys_AudioAhi && !Sys_AudioAhiOn();
 		if (menu.hdmifail) strcpy(menu.status, "HDMI sound not available: playing on Paula");
+#endif
 	}
 	if (!menu.sound && audio_open) { Sys_AudioClose(); audio_open = 0; CPC_SetAudioActive(FALSE); }
 	/* RTG frames timed to the HDMI refresh (sonic16): when nothing ties them to Paula's rate, i.e.
@@ -1373,6 +1482,9 @@ int main(int argc, char **argv)
 #ifndef NO_RTGMODE
 	const char *rtgmode_word = NULL;   /* RTGMODE= (ToolType or Shell) */
 #endif
+#ifdef SOUNDMENU
+	const char *ahimode_word = NULL;   /* AHIMODE= (ToolType or Shell) */
+#endif
 	int i, want_menu = 0, ndisk = 0, action, nosound = 0, hires = 0, tall = 0, wide = 0, media_given = 0, rtg = -1, scan = -1;
 	int load_slot = 0, pending_load = 0;
 	struct SysStart st;
@@ -1391,8 +1503,14 @@ int main(int argc, char **argv)
 	strcpy(menu.prefs, "PROGDIR:Arnold.prefs");
 	menu.sound = 1;
 	menu.tone = 1;   /* hdmifilt: Sound tone soft (z00p, 4 Nov) */
+#ifdef SOUNDMENU
+	menu.hdmisound = -1;   /* not given (prefs_load, the HDMISOUND word) */
+#endif
 	menu.diskwrite = 1;
 	menu.fasttape = 1; menu.tapesound = 0; menu.autotape = 1;
+#ifndef NO_AUTODISK
+	menu.autodisk = 1;
+#endif
 	menu.model = SYS_MODEL_PLUS; menu.running_model = -1;
 	Sys_LogOpen();
 	Sys_LogStart(argc);
@@ -1422,6 +1540,9 @@ int main(int argc, char **argv)
 		if (st.fasttape >= 0) menu.fasttape = st.fasttape;
 		if (st.tapesound >= 0) menu.tapesound = st.tapesound;
 		if (st.autotape >= 0) menu.autotape = autotape_arg = st.autotape;
+#ifndef NO_AUTODISK
+		if (st.autodisk >= 0) menu.autodisk = autodisk_arg = st.autodisk;
+#endif
 		if (st.hdmisound >= 0) menu.hdmisound = st.hdmisound;
 #ifndef NO_USBPADS
 		if (st.usbpads >= 0) menu.usbpads = st.usbpads;
@@ -1431,6 +1552,12 @@ int main(int argc, char **argv)
 #endif
 #ifndef NO_RTGMODE
 		if (st.rtgmode[0]) rtgmode_word = st.rtgmode;
+#endif
+#ifdef SOUNDMENU
+		if (st.ahimode[0]) ahimode_word = st.ahimode;
+#endif
+#ifndef NO_MEDIADIRS
+		for (i = 0; i < SYS_MEDIAKINDS; i++) if (st.mediadir[i][0]) Sys_SetMediaDir(i, st.mediadir[i]);   /* CARTDIR= etc. over the prefs */
 #endif
 		if (st.rtglock >= 0) rtglock = st.rtglock;   /* rtg17: RTGLOCK ToolType */
 		if (st.tone >= 0) menu.tone = st.tone;   /* hdmifilt: TONE ToolType */
@@ -1510,8 +1637,16 @@ int main(int argc, char **argv)
 			else if (!kwcmp(argv[i], "TAPESOUND")) menu.tapesound = 1;
 			else if (!kwncmp(argv[i], "AUTOTAPE=", 9)) menu.autotape = autotape_arg = atoi(argv[i] + 9) ? 1 : 0;   /* auto-start tapes (1.5) */
 			else if (!kwcmp(argv[i], "AUTOTAPE")) menu.autotape = autotape_arg = 1;
+#ifndef NO_AUTODISK
+			else if (!kwncmp(argv[i], "AUTODISK=", 9)) menu.autodisk = autodisk_arg = atoi(argv[i] + 9) ? 1 : 0;   /* auto-start disks (2.3) */
+			else if (!kwcmp(argv[i], "AUTODISK")) menu.autodisk = autodisk_arg = 1;
+#endif
 			else if (!kwncmp(argv[i], "HDMISOUND=", 10)) menu.hdmisound = atoi(argv[i] + 10) ? 1 : 0;
 			else if (!kwcmp(argv[i], "HDMISOUND")) menu.hdmisound = 1;
+#ifdef SOUNDMENU
+			else if (!kwncmp(argv[i], "AHIMODE=", 8)) ahimode_word = argv[i] + 8;   /* Sound Output and AHI Mode: OFF | AUTO | $id */
+			else if (!kwcmp(argv[i], "AHIMODE") && i + 1 < argc) ahimode_word = argv[++i];
+#endif
 #ifndef NO_USBPADS
 			else if (!kwncmp(argv[i], "USBPADS=", 8)) menu.usbpads = atoi(argv[i] + 8) ? 1 : 0;   /* 2.1.1: lowlevel ports 2-3 */
 			else if (!kwcmp(argv[i], "USBPADS")) menu.usbpads = 1;
@@ -1565,6 +1700,11 @@ int main(int argc, char **argv)
 			else if (!kwcmp(argv[i], "RTGMODE") && i + 1 < argc) { i++; Sys_Log("RTGMODE not supported yet: the automatic mode"); }
 #endif
 #endif
+#ifndef NO_MEDIADIRS
+			else if (!kwncmp(argv[i], "CARTDIR=", 8)) Sys_SetMediaDir(0, argv[i] + 8);   /* 2.3: where the requesters open first */
+			else if (!kwncmp(argv[i], "DISKDIR=", 8)) Sys_SetMediaDir(1, argv[i] + 8);
+			else if (!kwncmp(argv[i], "TAPEDIR=", 8)) Sys_SetMediaDir(2, argv[i] + 8);
+#endif
 			else if (has_ext(argv[i], ".cpr")) { strncpy(menu.cart, argv[i], SYS_PATH - 1); media_given = 1; }
 			else if (has_ext(argv[i], ".dsk")) { if (!ndisk) menu.diskb[0] = 0; strncpy(ndisk++ ? menu.diskb : menu.diska, argv[i], SYS_PATH - 1); media_given = 1; }
 			else if (has_ext(argv[i], ".sna")) { sna = argv[i]; media_given = 1; }
@@ -1586,6 +1726,9 @@ int main(int argc, char **argv)
 #ifndef NO_RTGMODE
 	Sys_RtgModeStart(rtgmode_word);   /* the word, then the prefs' rtgmode=, then automatic */
 #endif
+#ifdef SOUNDMENU
+	sound_start(ahimode_word);        /* AHIMODE, then HDMISOUND, then the prefs */
+#endif
 	if (script_on) Sys_MakeDir(snapdir);
 	if (nosound) menu.sound = 0;
 	if (hires) menu.hires = 1;
@@ -1596,6 +1739,9 @@ int main(int argc, char **argv)
 	global_sound = menu.sound; global_hires = menu.hires; global_joykeys = joykeys;
 	global_tall = menu.tall; global_wide = menu.wide; global_rtg = menu.rtg; strcpy(global_remap, remap_str); global_diskwrite = menu.diskwrite;
 	global_fasttape = menu.fasttape; global_tapesound = menu.tapesound; global_scan = menu.scan; global_autotape = menu.autotape;
+#ifndef NO_AUTODISK
+	global_autodisk = menu.autodisk;
+#endif
 	if (!CPCEmulation_CheckEndianness()) { Sys_MenuError("Endianness check failed"); return 10; }
 	CPC_Initialise();
 	/* the test-mode label's colour: an entry the core leaves alone */
@@ -1642,6 +1788,9 @@ int main(int argc, char **argv)
 			if (state_note[0] && !menu.status[0]) { strncpy(menu.status, state_note, sizeof menu.status - 1); menu.status[sizeof menu.status - 1] = 0; }
 			state_note[0] = 0;
 			if (Sys_RtgStatus[0]) { if (!menu.status[0]) strncpy(menu.status, Sys_RtgStatus, sizeof menu.status - 1); Sys_RtgStatus[0] = 0; }   /* RTG fell back to AGA */
+#ifdef SOUNDMENU
+			if (snd_report) { snd_report = 0; if (!menu.status[0]) sound_report(); }   /* "Sound: AHI: <mode>" / "Sound: Paula (...)" */
+#endif
 			action = Sys_Menu(&menu);
 			if (strcmp(menu.remap, remap_str)) remap_parse(menu.remap);   /* key map editor / preset */
 			skip_max = menu.skip; refresh = menu.refresh > 0 ? menu.refresh : 1; joykeys = menu.joykeys; Sys_PadType = menu.pad;
@@ -1657,7 +1806,11 @@ int main(int argc, char **argv)
 			if (action != SYS_MENU_POWER && action != SYS_MENU_RESET && action != SYS_MENU_CONTINUE && action != SYS_MENU_LOADSTATE
 			 && !(Sys_MenuOnRtg() && (action == SYS_MENU_SAVE || action == SYS_MENU_SAVEGAME || action == SYS_MENU_FORGETGAME || action == SYS_MENU_SHOT || action == SYS_MENU_SAVESTATE))) Sys_MenuClose();
 			if (action == SYS_MENU_QUIT) break;
-			if (!menu.game_prefs) { strcpy(global_remap, remap_str); global_sound = menu.sound; global_hires = menu.hires; global_joykeys = joykeys; global_tall = menu.tall; global_wide = menu.wide; global_rtg = menu.rtg; global_diskwrite = menu.diskwrite; global_fasttape = menu.fasttape; global_tapesound = menu.tapesound; global_scan = menu.scan; global_autotape = menu.autotape; }
+			if (!menu.game_prefs) { strcpy(global_remap, remap_str); global_sound = menu.sound; global_hires = menu.hires; global_joykeys = joykeys; global_tall = menu.tall; global_wide = menu.wide; global_rtg = menu.rtg; global_diskwrite = menu.diskwrite; global_fasttape = menu.fasttape; global_tapesound = menu.tapesound; global_scan = menu.scan; global_autotape = menu.autotape;
+#ifndef NO_AUTODISK
+				global_autodisk = menu.autodisk;
+#endif
+			}
 			if (action == SYS_MENU_SAVE) { int gs = menu.sound, gh = menu.hires, gt = menu.tall, gw = menu.wide, gr = menu.rtg; if (menu.game_prefs) { menu.sound = global_sound; menu.hires = global_hires; menu.tall = global_tall; menu.wide = global_wide; menu.rtg = global_rtg; } else global_joykeys = joykeys; prefs_save(); menu.sound = gs; menu.hires = gh; menu.tall = gt; menu.wide = gw; menu.rtg = gr; continue; }
 			if (action == SYS_MENU_SAVEGAME) { game_prefs_save(); continue; }
 			if (action == SYS_MENU_FORGETGAME) { game_prefs_forget(); continue; }
@@ -1679,6 +1832,9 @@ int main(int argc, char **argv)
 			if (action == SYS_MENU_RESET) { if (!menu.can_continue && !power_on()) continue; CPC_Reset(); }
 			if (action == SYS_MENU_CONTINUE || action == SYS_MENU_RESET) { apply_disks(); apply_tape(0); }   /* disk swap, tape change or rewind */
 			if (action == SYS_MENU_RESET) { if (tape_in[0] && TapeImage_GetCurrentBlock() == 0) tape_autostart("reset"); else TapeAuto_Stop(); }   /* a tape at its start loads again */
+#ifndef NO_AUTODISK
+			if (action == SYS_MENU_RESET) disk_autostart("reset");   /* and a disk runs again */
+#endif
 		}
 #ifndef NO_LUPA
 		{ int ok = open_emulation(); Sys_MenuClose(); if (!ok && onegame) { rc = 20; break; } if (!ok) { want_menu = 1; pending_load = 0; continue; } }
@@ -1728,6 +1884,9 @@ int main(int argc, char **argv)
 		}
 		hk_request = 0;
 		Sys_Log("stopped after %lu frames", Sys_Millis() / 20);
+#ifdef SOUNDMENU
+		snd_report = 1;
+#endif
 		Sys_AudioPause();
 		if (Sys_RtgActive && !script_quit) Sys_MenuOpenedHook = release_emulation_display;   /* RTG: closed once the menu is up */
 		else { Sys_CloseDisplay(); display_open = 0; }
@@ -1753,6 +1912,13 @@ lupa_exit:
 	flush_disks("exit");
 	if (audio_open) Sys_AudioClose();
 	if (display_open) Sys_CloseDisplay();
+#if !defined(NO_BIGMENU) && !defined(NO_FONTLEFT)
+	{   /* the big menu's fonts freed while the log is open: one still open somewhere is logged */
+		extern void Big_FreeFonts(void);
+		Sys_MenuClose();
+		Big_FreeFonts();
+	}
+#endif
 	Sys_Log("exit");
 	Sys_LogClose();
 #ifndef NO_LUPA
@@ -1761,3 +1927,45 @@ lupa_exit:
 	return 0;
 #endif
 }
+
+#ifdef SOUNDMENU
+/* ---- the Sound menu (13 Dec 2026): at the end of the file, so the functions above keep their PGO
+ * profile numbering ---- */
+/* At start, after the prefs: the AHIMODE word / ToolType (OFF, AUTO or a mode ID) wins, then HDMISOUND
+ * (2.2's: 1 = AHI in the HDMI mode, 0 = Paula), then the prefs. A mode that is gone: the saved mode,
+ * then the default. */
+static void sound_start(const char *word)
+{
+	int o;
+	unsigned long id = 0;
+	if (word) {
+		if (Sys_ParseAhiMode(word, &o, &id)) { menu.ahiout = o; if (o) menu.ahimode = id; }
+		else Sys_Log("AHIMODE=%s: not OFF, AUTO or a mode ID ($001A0000)", word);
+	}
+	else if (menu.hdmisound >= 0) { menu.ahiout = menu.hdmisound; if (menu.hdmisound) menu.ahimode = SYS_AHI_HDMI; }
+	menu.hdmisound = 0;
+	if (menu.ahiout && menu.ahimode && Sys_AhiAllowed() && Sys_AhiModeName(menu.ahimode, NULL, 0) == 0) {
+		unsigned long was = menu.ahimode;
+		menu.ahimode = prefs_ahimode && prefs_ahimode != was && Sys_AhiModeName(prefs_ahimode, NULL, 0) > 0 ? prefs_ahimode : 0;
+		Sys_Log("sound: AHI mode %08lx is gone: %08lx (%s)", was, menu.ahimode, menu.ahimode ? "the saved mode" : "the default");
+	}
+	Sys_Log("sound: output %s, AHI mode %08lx%s", menu.ahiout ? "AHI" : "Paula", menu.ahimode,
+		menu.ahiout && !Sys_AhiAllowed() ? " (AHI needs a 68040 or 68060: Paula)" : "");
+}
+
+/* the menu after a game, when Sound Output is AHI: what the sound played on */
+static void sound_report(void)
+{
+	static const char *const why[] = { "the AHI mode didn't open", "no ahi.device", "the AHI mode didn't open",
+		"AHI stopped, Paula took over", "AHI mode too slow: pick a low latency mode" };
+	if (!menu.sound || !menu.ahiout) return;
+	if (!Sys_AhiAllowed()) strcpy(menu.status, "Sound: Paula (AHI needs a 68040 or 68060)");
+	else if (Sys_AudioAhiOn() && !(menu.rtg && !Sys_RtgDead) && Sys_AhiIsHdmi(menu.ahimode)) strcpy(menu.status, SYS_AHI_AGA_TEXT);
+	else if (Sys_AudioAhiOn()) sprintf(menu.status, "Sound: AHI: %.60s", Sys_AudioAhiName);
+	else {
+		sprintf(menu.status, "Sound: Paula (%s)", why[Sys_AudioWhy >= 0 && Sys_AudioWhy <= SYS_SND_SLOW ? Sys_AudioWhy : 0]);
+		menu.ahifail = 1;
+	}
+	Sys_Log("%s", menu.status);
+}
+#endif

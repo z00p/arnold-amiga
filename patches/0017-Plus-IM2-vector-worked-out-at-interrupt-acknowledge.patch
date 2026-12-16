@@ -1,6 +1,6 @@
-From 6451b98d8f126e6ace0b3b87b7549f08e76c05f9 Mon Sep 17 00:00:00 2001
+From 349bf7c9b7e5318b8734c165eb5daccd19027258 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Mon, 30 Nov 2026 22:34:27 +0000
+Date: Wed, 16 Dec 2026 12:35:22 +0000
 Subject: [PATCH 17/51] Plus: IM2 vector worked out at interrupt acknowledge
 
 On the Plus the ASIC puts the vector of the interrupt being acknowledged on the

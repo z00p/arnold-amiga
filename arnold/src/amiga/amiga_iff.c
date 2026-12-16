@@ -78,8 +78,14 @@ void Sys_ShowPicture(void *screen, const char *name)
 	 * (Keyboard-1080.iff at 2x4, Keyboard-720.iff at 1.5x3 in the 4:3 middle, made by tools/make_keyboard.py --scale);
 	 * otherwise Keyboard.iff with each pixel a block */
 	{
+#ifndef NO_WIDEMENU
+		/* the pictures' scale (Big_FX / Big_FDX): the 4:3 area's, also on the full-width menu */
+		const char *sharp = !Big_On || strcmp(name, "PROGDIR:Keyboard.iff") ? NULL :
+			Big_FX == 2 && Big_SY == 4 ? "PROGDIR:Keyboard-1080.iff" : Big_FX == 3 && Big_FDX == 2 ? "PROGDIR:Keyboard-720.iff" : NULL;
+#else
 		const char *sharp = !Big_On || strcmp(name, "PROGDIR:Keyboard.iff") ? NULL :
 			Big_SX == 2 && Big_SY == 4 ? "PROGDIR:Keyboard-1080.iff" : Big_SX == 3 && Big_DX == 2 ? "PROGDIR:Keyboard-720.iff" : NULL;
+#endif
 		int big = 0;
 		bm = NULL;
 		if (sharp) {
@@ -92,10 +98,17 @@ void Sys_ShowPicture(void *screen, const char *name)
 		if (!bm) { Sys_MenuError("Can't load the keyboard picture\n(Keyboard.iff beside Arnold)"); return; }
 		if (big) Sys_Log("menu: big: keyboard picture %s %dx%d", sharp, w, h);
 		/* no sharp one: the picture at the menu's scale, each pixel a block (it stays as it is if it wouldn't fit) */
+#ifndef NO_WIDEMENU
+		else if (Big_On && (Big_FX > 1 || Big_SY > 1) && w * Big_FX <= scr->Width && h * Big_SY <= scr->Height - scr->BarHeight - 1) {
+			struct BitMap *sc = Big_ScaleBitMap(bm, w, h, bm->Depth);
+			if (sc) { FreeBitMap(bm); bm = sc; w *= Big_FX; h *= Big_SY; }
+		}
+#else
 		else if (Big_On && (Big_SX > 1 || Big_SY > 1) && w * Big_SX <= scr->Width && h * Big_SY <= scr->Height - scr->BarHeight - 1) {
 			struct BitMap *sc = Big_ScaleBitMap(bm, w, h, bm->Depth);
 			if (sc) { FreeBitMap(bm); bm = sc; w *= Big_SX; h *= Big_SY; }
 		}
+#endif
 	}
 #else
 	bm = load_ilbm(name, &w, &h, cmap, &ncol);

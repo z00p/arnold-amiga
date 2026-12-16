@@ -64,6 +64,9 @@ enum { M_NONE, M_LOADCART, M_LOADA, M_LOADB, M_EJECTALL, M_KEYS, M_SHOT, M_SAVE,
        M_SCAN0, M_SCAN1, M_SCAN2, M_SCAN3, M_SCAN4, M_SCAN5, M_SCAN6,
        M_SSAVE1, M_SSAVE2, M_SSAVE3, M_SSAVE4, M_SLOAD1, M_SLOAD2, M_SLOAD3, M_SLOAD4,   /* save states (1.4) */
        M_AUTOTAPE,   /* auto-start tapes (1.5) */
+#ifndef NO_AUTODISK
+       M_AUTODISK,   /* auto-start disks (2.3) */
+#endif
        M_HDMISOUND,  /* HDMI sound through AHI (RTG screen) */
        M_TONE0, M_TONE1, M_TONE2,   /* Sound tone, Paula and HDMI (hdmifilt) */
 #ifndef NO_USBPADS
@@ -74,6 +77,9 @@ enum { M_NONE, M_LOADCART, M_LOADA, M_LOADB, M_EJECTALL, M_KEYS, M_SHOT, M_SAVE,
 #endif
 #ifndef NO_PAD2
        M_P2_0, M_P2_1, M_P2_2, M_P2_3,   /* Controls > Pad in port 1: None / Joystick / CD32 pad / KTRL CD32+ (30 Nov 2026) */
+#endif
+#ifdef SOUNDMENU
+       M_OUTPAULA, M_OUTAHI, M_AHIMODESUB, M_AHIINFO, M_AHIPICK, M_AHIAUTO,   /* Sound > Sound Output, AHI Mode (13 Dec 2026) */
 #endif
        M_PRESET0 };   /* M_PRESET0 last: the presets follow it */
 #define MAXPRESETS 12   /* menu entries for KeyMap_Presets (keymaplogic.c) */
@@ -185,17 +191,25 @@ static struct NewMenu nm[] = {
 	{ NM_SUB, (STRPTR)"CPC 6128 Plus", NULL, CHECKIT, X(3), (APTR)M_MODELPLUS },
 	{ NM_SUB, (STRPTR)"GX4000", NULL, CHECKIT, X(4), (APTR)M_MODELGX },
 	{ NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL },
+#ifndef SOUNDMENU   /* the Sound menu has them */
 	{ NM_ITEM, (STRPTR)"Sound", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_SOUND },
 	{ NM_ITEM, (STRPTR)"HDMI sound (RTG screen)", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_HDMISOUND },
 	{ NM_ITEM, (STRPTR)"Sound tone", NULL, 0, 0, NULL },
 	{ NM_SUB, (STRPTR)"Bright (unfiltered)", NULL, CHECKIT, X(0), (APTR)M_TONE0 },
 	{ NM_SUB, (STRPTR)"Soft (4.5 kHz)", NULL, CHECKIT, X(1), (APTR)M_TONE1 },
 	{ NM_SUB, (STRPTR)"Warm (3.3 kHz, A1200 filter)", NULL, CHECKIT, X(2), (APTR)M_TONE2 },
+#endif
+#ifndef SOUNDMENU   /* with the Sound menu: in Display (z00p, 14 Dec 2026) */
 	{ NM_ITEM, (STRPTR)"Hires screen", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_HIRES },
+#endif
 	{ NM_ITEM, (STRPTR)"Write disks back", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_DISKWRITE },
 	{ NM_ITEM, (STRPTR)"Fast tape loading", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_FASTTAPE },
 	{ NM_ITEM, (STRPTR)"Tape loading sound", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_TAPESOUND },
 	{ NM_ITEM, (STRPTR)"Auto-start tapes", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_AUTOTAPE },
+#ifndef NO_AUTODISK
+	{ NM_ITEM, (STRPTR)"Auto-start disks", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_AUTODISK },
+#endif
+#ifndef SOUNDMENU   /* with the Sound menu: in Display */
 	{ NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL },
 	{ NM_ITEM, (STRPTR)"Frame skip", NULL, 0, 0, NULL },
 	{ NM_SUB, (STRPTR)"Off", NULL, CHECKIT, X(0), (APTR)M_SKIP0 },
@@ -208,13 +222,36 @@ static struct NewMenu nm[] = {
 	{ NM_SUB, (STRPTR)"1 frame in 2", NULL, CHECKIT, X(1), (APTR)M_REF2 },
 	{ NM_SUB, (STRPTR)"1 frame in 3", NULL, CHECKIT, X(2), (APTR)M_REF3 },
 	{ NM_SUB, (STRPTR)"1 frame in 4", NULL, CHECKIT, X(3), (APTR)M_REF4 },
+#endif
+#ifdef SOUNDMENU
+	/* the Sound menu (13 Dec 2026, labels and order as AmiMSX 6.1's, after Options, before Controls): Arnold's
+	 * own sound items first (Sound On and Sound tone, moved here from Options), then Sound Output and AHI Mode;
+	 * the HDMI sound item is folded into Sound Output AHI (HDMISOUND / hdmisound= = AHI in mode 001F0012) */
+	{ NM_TITLE, (STRPTR)"Sound", NULL, 0, 0, NULL },
+	{ NM_ITEM, (STRPTR)"Sound On", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_SOUND },
+	{ NM_ITEM, (STRPTR)"Sound tone", NULL, 0, 0, NULL },
+	{ NM_SUB, (STRPTR)"Bright (unfiltered)", NULL, CHECKIT, X(0), (APTR)M_TONE0 },
+	{ NM_SUB, (STRPTR)"Soft (4.5 kHz)", NULL, CHECKIT, X(1), (APTR)M_TONE1 },
+	{ NM_SUB, (STRPTR)"Warm (3.3 kHz, A1200 filter)", NULL, CHECKIT, X(2), (APTR)M_TONE2 },
+	{ NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL },
+	{ NM_ITEM, (STRPTR)"Sound Output", NULL, 0, 0, NULL },
+	{ NM_SUB, (STRPTR)"Paula", NULL, CHECKIT, X(0), (APTR)M_OUTPAULA },
+	{ NM_SUB, (STRPTR)"AHI", NULL, CHECKIT, X(1), (APTR)M_OUTAHI },   /* make_menus: greyed below a 68040 */
+	{ NM_ITEM, (STRPTR)"AHI Mode", NULL, 0, 0, (APTR)M_AHIMODESUB },   /* make_menus: greyed with Sound Output Paula */
+	{ NM_SUB, (STRPTR)"AHI default", NULL, 0, 0, (APTR)M_AHIINFO },    /* make_menus: the mode, not selectable */
+	{ NM_SUB, NM_BARLABEL, NULL, 0, 0, NULL },
+	{ NM_SUB, (STRPTR)"Pick AHI Mode...", NULL, 0, 0, (APTR)M_AHIPICK },
+	{ NM_SUB, (STRPTR)"Automatic", NULL, 0, 0, (APTR)M_AHIAUTO },
+#endif
 	{ NM_TITLE, (STRPTR)"Controls", NULL, 0, 0, NULL },
 	{ NM_ITEM, (STRPTR)"Keyboard as joystick", NULL, 0, 0, NULL },
 	{ NM_SUB, (STRPTR)"Off", NULL, CHECKIT, X(0), (APTR)M_JOY0 },
 	{ NM_SUB, (STRPTR)"Cursors + Z fire / X fire 2", NULL, CHECKIT, X(1), (APTR)M_JOY1 },
 	{ NM_SUB, (STRPTR)"Q A O P + Space fire / M fire 2", NULL, CHECKIT, X(2), (APTR)M_JOY2 },
 	{ NM_SUB, (STRPTR)"Cursors + X fire / Z fire 2", NULL, CHECKIT, X(3), (APTR)M_JOY3 },
-#ifndef NO_PAD2
+#if !defined(NO_PAD2) && !defined(NO_PORTNAMES)
+	{ NM_ITEM, (STRPTR)"Joy port", NULL, 0, 0, NULL },   /* 2.3: named as on the A1200's case (joystick / mouse), not by number */
+#elif !defined(NO_PAD2)
 	{ NM_ITEM, (STRPTR)"Pad 1 (port 2)", NULL, 0, 0, NULL },
 #else
 	{ NM_ITEM, (STRPTR)"Pad in port 2", NULL, 0, 0, NULL },
@@ -225,8 +262,13 @@ static struct NewMenu nm[] = {
 	{ NM_SUB, (STRPTR)"KTRL CD32+ (try if buttons flicker)", NULL, CHECKIT, X(2), (APTR)M_PAD2 },
 #endif
 #ifndef NO_PAD2
+#ifndef NO_PORTNAMES
+	{ NM_ITEM, (STRPTR)"Mouse port", NULL, 0, 0, NULL },   /* Amiga port 1 = CPC joystick 2 */
+	{ NM_SUB, (STRPTR)"None (left to the mouse)", NULL, CHECKIT, X(0), (APTR)M_P2_0 },
+#else
 	{ NM_ITEM, (STRPTR)"Pad 2 (port 1)", NULL, 0, 0, NULL },   /* 30 Nov 2026: Amiga port 1 = CPC joystick 2 */
 	{ NM_SUB, (STRPTR)"None (port 1 is the mouse)", NULL, CHECKIT, X(0), (APTR)M_P2_0 },
+#endif
 	{ NM_SUB, (STRPTR)"Normal joystick / 2-button pad", NULL, CHECKIT, X(1), (APTR)M_P2_1 },
 	{ NM_SUB, (STRPTR)"CD32 pad", NULL, CHECKIT, X(2), (APTR)M_P2_2 },
 	{ NM_SUB, (STRPTR)"KTRL CD32+ (try if buttons flicker)", NULL, CHECKIT, X(3), (APTR)M_P2_3 },
@@ -243,7 +285,12 @@ static struct NewMenu nm[] = {
 	{ NM_SUB, (STRPTR)"NTSC", NULL, CHECKIT, X(2), (APTR)M_VIDNTSC },
 	{ NM_ITEM, (STRPTR)"Full height (all 272 lines)", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_TALL },
 	{ NM_ITEM, (STRPTR)"Wide (all 384 columns)", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_WIDE },
+#ifdef SOUNDMENU   /* the picture settings together (z00p, 14 Dec 2026): moved here from Options, named for what it is for */
+	{ NM_ITEM, (STRPTR)"Sharp 80-column text (hires)", NULL, CHECKIT | MENUTOGGLE, 0, (APTR)M_HIRES },
+#endif
+#ifndef SOUNDMENU   /* the screen is the icon's choice (AGA / RTG presets): no switch in the menu (z00p, 14 Dec 2026) */
 	{ NM_ITEM, (STRPTR)"RTG screen", (STRPTR)"D", CHECKIT | MENUTOGGLE, 0, (APTR)M_RTG },
+#endif
 #ifndef NO_RTGMODE
 	{ NM_ITEM, (STRPTR)"RTG mode", NULL, 0, 0, (APTR)M_RTGMODESUB },   /* make_menus: "RTG mode: RTG 960x540", ghosted on the AGA screen */
 	{ NM_SUB, (STRPTR)"Pick mode...", NULL, 0, 0, (APTR)M_RTGPICK },
@@ -260,6 +307,20 @@ static struct NewMenu nm[] = {
 	{ NM_ITEM, (STRPTR)"Game speed", NULL, 0, 0, NULL },
 	{ NM_SUB, (STRPTR)"50 Hz (correct)", NULL, CHECKIT, X(0), (APTR)M_SPEED50 },
 	{ NM_SUB, (STRPTR)"Follow display (NTSC: 20% fast)", NULL, CHECKIT, X(1), (APTR)M_SPEEDDISP },
+#ifdef SOUNDMENU
+	{ NM_ITEM, NM_BARLABEL, NULL, 0, 0, NULL },
+	{ NM_ITEM, (STRPTR)"Frame skip", NULL, 0, 0, NULL },
+	{ NM_SUB, (STRPTR)"Off", NULL, CHECKIT, X(0), (APTR)M_SKIP0 },
+	{ NM_SUB, (STRPTR)"Up to 1", NULL, CHECKIT, X(1), (APTR)M_SKIP1 },
+	{ NM_SUB, (STRPTR)"Up to 2", NULL, CHECKIT, X(2), (APTR)M_SKIP2 },
+	{ NM_SUB, (STRPTR)"Up to 3", NULL, CHECKIT, X(3), (APTR)M_SKIP3 },
+	{ NM_SUB, (STRPTR)"Up to 5", NULL, CHECKIT, X(4), (APTR)M_SKIP5 },
+	{ NM_ITEM, (STRPTR)"Refresh", NULL, 0, 0, NULL },
+	{ NM_SUB, (STRPTR)"Every frame", NULL, CHECKIT, X(0), (APTR)M_REF1 },
+	{ NM_SUB, (STRPTR)"1 frame in 2", NULL, CHECKIT, X(1), (APTR)M_REF2 },
+	{ NM_SUB, (STRPTR)"1 frame in 3", NULL, CHECKIT, X(2), (APTR)M_REF3 },
+	{ NM_SUB, (STRPTR)"1 frame in 4", NULL, CHECKIT, X(3), (APTR)M_REF4 },
+#endif
 	{ NM_END, NULL, NULL, 0, 0, NULL }
 };
 #undef X
@@ -313,7 +374,11 @@ static void layout(void)
  * apart; the left column's six rows are spread to end on the same line. */
 #define BIG_LW 360                            /* the left column: x 12..372 */
 #define BIG_RX 380                            /* the right column: x 380..628 */
+#if !defined(NO_PORTNAMES) && !defined(NO_PAD2)
+#define BIG_RGX (BIG_RX + 8 + 11 * 8 + 6)     /* its cycle gadgets: right of "Mouse port:" (2.3), to 620 */
+#else
 #define BIG_RGX (BIG_RX + 8 + 10 * 8 + 6)     /* its cycle gadgets: right of "Scanlines:", to 620 */
+#endif
 #define BIG_MGX (12 + 8 + 10 * 8 + 6)         /* the left column's gadgets: right of "Cartridge:" */
 #define BIG_LX1 (12 + BIG_LW - 8)             /* where they end */
 #ifndef NO_RTGMODE
@@ -377,6 +442,19 @@ static void status(const char *t)
 	int w, base = y_status + 2 + TXB(rp);
 	char line[80];
 	strncpy(line, t, 76); line[76] = 0;      /* 76 characters fit the field */
+#ifdef SOUNDMENU
+	{   /* 14 Dec 2026: 76 characters of topaz 8 are 608 pixels, past the cleared 600 (the field's end), so a
+	     * long line (the AHI mode names) left its last letters behind the next, shorter one: cut by width */
+#ifndef NO_BIGMENU
+		int fit = BX(600);
+#else
+		int fit = 600;
+#endif
+		int n = strlen(line);
+		while (n > 0 && TextLength(rp, (STRPTR)line, n) > fit) n--;
+		line[n] = 0;
+	}
+#endif
 	text_at(20, base, P_BLACK, line);
 	w = TextLength(rp, (STRPTR)line, strlen(line));
 #ifndef NO_BIGMENU
@@ -396,6 +474,9 @@ static void logo(int x, int y)
 		const unsigned short (*big)[4] = Big_Logo(&n);
 		SetAPen(rp, P_BLACK);
 		RectFill(rp, OX + BX(x - 2) + 2, OY + BY(y - 2) + 1, OX + BX(x + 302) - 3, OY + BY(y + 50) - 2);
+#ifndef NO_WIDEMENU
+		x0 += (BX(300) - FXN(300)) / 2;   /* drawn at the 4:3 area's scale: centred in a wider place */
+#endif
 		if (big)   /* redrawn sharp at this scale (amiga_bigdata.c): runs in screen pixels */
 			for (i = 0; i < n; i++) {
 				SetAPen(rp, big[i][0]);
@@ -405,7 +486,11 @@ static void logo(int x, int y)
 		for (i = 0; i < Arnold_LogoRuns; i++) {
 			const unsigned short *r = Arnold_Logo[i];
 			SetAPen(rp, r[0]);
+#ifndef NO_WIDEMENU
+			RectFill(rp, x0 + BX(2) + FXN(r[1]), y0 + BY(2 + r[2]), x0 + BX(2) + FXN(r[1] + r[3]) - 1, y0 + BY(3 + r[2]) - 1);
+#else
 			RectFill(rp, x0 + BX(2 + r[1]), y0 + BY(2 + r[2]), x0 + BX(2 + r[1] + r[3]) - 1, y0 + BY(3 + r[2]) - 1);
+#endif
 		}
 		DrawBevelBox(rp, OX + BX(x - 2), OY + BY(y - 2), BX(304), BY(52), GT_VisualInfo, (ULONG)vi, GTBB_Recessed, TRUE, TAG_DONE);
 		return;
@@ -453,8 +538,16 @@ static void draw_settings(struct SysMenu *m)
 		return;
 	}
 #endif
+#ifdef SOUNDMENU   /* hires named for what it is for (z00p, 14 Dec 2026) */
+	const char *scrn = m->hires ? "80-col" : m->rtg ? scan_short[m->scan > 0 && m->scan < SYS_SCANS ? m->scan : 0] : "normal";
+#else
 	const char *scrn = m->rtg ? (m->hires ? "RTG-hi" : scan_short[m->scan > 0 && m->scan < SYS_SCANS ? m->scan : 0]) : (m->hires ? "hires" : "lores");
+#endif
+#ifdef SOUNDMENU
+	const char *snd = !m->sound ? "off" : (m->ahiout && Sys_AhiAllowed() && !m->ahifail ? "AHI" : "Paula");   /* AHI if it can run and the mode opened */
+#else
 	const char *snd = !m->sound ? "off" : (m->hdmisound && m->rtg && !m->hdmifail ? "HDMI" : "Paula");   /* HDMI only on the RTG screen, and if the driver opened */
+#endif
 	sprintf(l, "Sound %s  Screen %s  Skip %s  Refresh %s  Joykeys %s  Pad %s",
 		snd, scrn, skip_short[skip_index(m->skip)],
 		refresh_short[rf], joykey_short[jk], pad_short[PAD_IX(m)]);
@@ -479,6 +572,106 @@ static void sides(void)
 }
 #endif
 
+/* Requester titles (3 Dec 2026, z00p): with the type filter they name every type the filter takes */
+#ifndef NO_TYPEFILTER
+#define TITLE_DISKA "Disk for drive A (.dsk .edsk .dif)"
+#define TITLE_DISKB "Disk for drive B (.dsk .edsk .dif)"
+#define TITLE_TAPE "Insert tape (.cdt .tzx)"
+#else
+#define TITLE_DISKA "Disk for drive A (.dsk)"
+#define TITLE_DISKB "Disk for drive B (.dsk)"
+#define TITLE_TAPE "Insert tape (.cdt)"
+#endif
+
+#if !defined(NO_TYPEFILTER) || !defined(NO_MEDIADIRS)
+/* 2.3 (1 Dec 2026, z00p): the requesters by media kind (0 cartridge, 1 disk, 2 tape).
+ * NO_TYPEFILTER: Insert cartridge lists only cartridges, the disk requesters only disk images, Insert
+ * tape only tapes (drawers always), matched without case. The core takes a file by its contents, so
+ * every format it reads is in: cartridges .cpr; disks .dsk (standard and extended) and .edsk / .dif;
+ * tapes .cdt and .tzx (the same TZX format).
+ * NO_PATTERNGAD (2 Dec 2026, z00p: a "show all files" choice): the filter is ASL's Pattern gadget
+ * (ASLFR_DoPatterns, ASLFR_InitialPattern), so #? there lists everything; each open starts from the
+ * filter again (an edited pattern isn't kept). Defined: a fixed filter (ASLFR_AcceptPattern), no gadget.
+ * NO_MEDIADIRS: the first time a requester opens (no file of that kind chosen yet, the cartridge still
+ * the system cartridge, system.cpr), it opens in its own drawer: CARTDIR= / DISKDIR= / TAPEDIR= (ToolType,
+ * Shell word or prefs line), else PROGDIR:carts, PROGDIR:disks, PROGDIR:tapes (empty drawers in the
+ * release), else PROGDIR: when that drawer isn't there. After that, the drawer of the file chosen, as
+ * before (kept by Save Prefs with the file's path), and after an Eject the drawer last picked from. */
+#define ASK_FILE(t, b, k) ask_file(t, b, k)
+#ifndef NO_MEDIADIRS
+char Sys_MediaDir[SYS_MEDIAKINDS][SYS_PATH];   /* CARTDIR= DISKDIR= TAPEDIR= ("" = the default drawer) */
+static char last_dir[SYS_MEDIAKINDS][SYS_PATH];   /* the drawer of the last file picked, per kind (this session) */
+static const char *const media_dir_default[SYS_MEDIAKINDS] = { "PROGDIR:carts", "PROGDIR:disks", "PROGDIR:tapes" };
+const char *const Sys_MediaDirWords[SYS_MEDIAKINDS] = { "CARTDIR", "DISKDIR", "TAPEDIR" };
+void Sys_SetMediaDir(int kind, const char *v)
+{
+	char *d = Sys_MediaDir[kind];
+	d[0] = 0;
+	if (!v || !*v) return;
+	if (!strchr(v, ':')) strcpy(d, "PROGDIR:");   /* "carts/Top80": in Arnold's drawer, whatever the current one */
+	strncat(d, v, SYS_PATH - 1 - strlen(d));
+}
+static int dir_exists(const char *d)
+{
+	BPTR l = Lock((STRPTR)d, SHARED_LOCK);
+	if (!l) return 0;
+	UnLock(l);
+	return 1;
+}
+#endif
+static int ask_file(const char *title, char *buf, int kind)
+{
+	struct FileRequester *fr;
+	char drawer[SYS_PATH], *p;
+	int ok = 0;
+#ifndef NO_TYPEFILTER
+	static const char *const pat[SYS_MEDIAKINDS] = { "#?.cpr", "#?.(dsk|edsk|dif)", "#?.(cdt|tzx)" };
+#ifdef NO_PATTERNGAD
+	char parsed[64];
+	int haspat = ParsePatternNoCase((STRPTR)pat[kind], (STRPTR)parsed, sizeof parsed) == 1;
+#endif
+#endif
+	STRPTR initfile = FilePart((STRPTR)buf);
+	strcpy(drawer, buf);
+	p = (char *)PathPart((STRPTR)drawer); *p = 0;
+#ifndef NO_MEDIADIRS
+	if (!buf[0] || (kind == 0 && !Stricmp(FilePart((STRPTR)buf), (STRPTR)"system.cpr"))) {   /* nothing of this kind chosen yet (the system cartridge, wherever) */
+		initfile = (STRPTR)"";   /* not system.cpr in another drawer (OK would give a file that isn't there) */
+		if (last_dir[kind][0]) strcpy(drawer, last_dir[kind]);
+		else {
+			strcpy(drawer, Sys_MediaDir[kind][0] ? Sys_MediaDir[kind] : media_dir_default[kind]);
+			if (!dir_exists(drawer)) { Sys_Log("menu: %s '%s' not found, PROGDIR: used", Sys_MediaDirWords[kind], drawer); strcpy(drawer, "PROGDIR:"); }
+		}
+	}
+	Sys_Log("menu: %s requester opens in '%s'", Sys_MediaDirWords[kind], drawer);
+#endif
+	fr = AllocAslRequestTags(ASL_FileRequest,
+		ASLFR_TitleText, (ULONG)title, ASLFR_Window, (ULONG)mwin, ASLFR_Screen, (ULONG)mscr,   /* on the menu's own screen (RTG or AGA) */
+		ASLFR_InitialDrawer, (ULONG)drawer, ASLFR_InitialFile, (ULONG)initfile,
+#ifndef NO_TYPEFILTER
+#ifndef NO_PATTERNGAD
+		ASLFR_DoPatterns, TRUE, ASLFR_InitialPattern, (ULONG)pat[kind],   /* the Pattern gadget: #? shows every file; the filter again at each open */
+#else
+		haspat ? ASLFR_AcceptPattern : TAG_IGNORE, (ULONG)parsed,
+#endif
+#endif
+		ASLFR_RejectIcons, TRUE, TAG_DONE);
+	if (!fr) return 0;
+	if (AslRequest(fr, NULL) && fr->fr_File[0]) {
+		strncpy(buf, fr->fr_Drawer, SYS_PATH - 1); buf[SYS_PATH - 1] = 0;
+		if (AddPart((STRPTR)buf, fr->fr_File, SYS_PATH)) ok = 1;
+#ifndef NO_MEDIADIRS
+		strncpy(last_dir[kind], fr->fr_Drawer, SYS_PATH - 1); last_dir[kind][SYS_PATH - 1] = 0;
+#endif
+	}
+	FreeAslRequest(fr);
+#ifndef NO_BIGMENU
+	sides();   /* the requester may have covered them */
+#endif
+	return ok;
+}
+#else
+#define ASK_FILE(t, b, k) ask_file(t, b)
 /* ASL file requester; writes the full path into buf (SYS_PATH). 1 if chosen. */
 static int ask_file(const char *title, char *buf)
 {
@@ -502,6 +695,31 @@ static int ask_file(const char *title, char *buf)
 #endif
 	return ok;
 }
+#endif
+
+#if !defined(NO_BIGMENU) && !defined(NO_WIDEMENU) && (!defined(NO_WIDELABEL) || !defined(NO_WIDEEXT))
+/* the big menu fills the whole width of a widescreen mode (wider across than the 4:3 area) */
+#define BIG_WIDE (Big_On && Big_SX * Big_FDX != Big_FX * Big_DX)
+#endif
+#if !defined(NO_BIGMENU) && !defined(NO_WIDEMENU) && !defined(NO_WIDELABEL)
+/* 15 Dec 2026 (z00p from the A1200: "left align the labels but keep the selection text centered";
+ * NO_WIDELABEL: as before). At the full width the labels beside the gadgets start at one x in each
+ * group, under the group title's text (its x + 10, then the title's leading space), instead of ending
+ * against their gadgets. A label that would reach its gadget from there stays where it was. The values
+ * in the gadgets stay centred. The 4:3 area and the classic menu: as before. */
+static void big_label(int bx, int x, int gy, const char *t)
+{
+	struct RastPort *rp = mwin->RPort;
+	int n = strlen(t), lx = OX + BX(bx + 10) + TextLength(rp, (STRPTR)" ", 1);
+	if (!BIG_WIDE || lx + TextLength(rp, (STRPTR)t, n) > OX + BX(x - 6)) { label(x, gy, t); return; }
+	SetAPen(rp, P_BLACK); SetBPen(rp, P_BG); SetDrMd(rp, JAM2);
+	Move(rp, lx, OY + BYB(gy + (GH - FH) / 2 + TXB(rp)));
+	Text(rp, (STRPTR)t, n);
+}
+#define BIG_LABEL(bx, x, gy, t) big_label(bx, x, gy, t)
+#else
+#define BIG_LABEL(bx, x, gy, t) label(x, gy, t)
+#endif
 
 #ifndef NO_MEDIANAME
 /* 30 Nov 2026 (z00p): the Media fields show the file's name only (no drawer, no extension), cut at the
@@ -515,6 +733,23 @@ static STRPTR media_short(int i)
 	int n = media_chars[i];
 	strncpy(d, (char *)FilePart((STRPTR)media_path[i]), SYS_PATH - 1); d[SYS_PATH - 1] = 0;
 	dot = strrchr(d, '.');
+#if !defined(NO_BIGMENU) && !defined(NO_WIDEMENU) && !defined(NO_WIDEEXT)
+	/* 15 Dec 2026 (z00p from the A1200: "show the file extension with extra room"; NO_WIDEEXT: as
+	 * before): at the full width the name keeps its extension when it fits (system.cpr); a longer one
+	 * is cut before the extension ("Some Long Gam...dsk") when there is room for 4 characters of it */
+	if (BIG_WIDE && dot && dot != d && strlen(dot) <= 5) {
+		int e = strlen(dot), k = n - e - 2;
+		char ext[6];
+		if ((int)strlen(d) <= n) return (STRPTR)d;
+		if (k >= 4) {
+			strcpy(ext, dot);
+			while (k > 1 && d[k - 1] == ' ') k--;
+			strcpy(d + k, "..");
+			strcat(d, ext);
+			return (STRPTR)d;
+		}
+	}
+#endif
 	if (dot && dot != d && strlen(dot) <= 5) *dot = 0;   /* .cpr .dsk .cdt .tzx ... */
 	if (n >= 4 && (int)strlen(d) > n) {   /* cut at the end, no space before the dots */
 		int k = n - 3;
@@ -675,7 +910,9 @@ static void big_frame(void)
 #else
 	static const char *const sl[BIG_SROWS] = { "Scanlines:", "Skip:", "Refresh:" };
 #endif
-#ifndef NO_PAD2
+#if !defined(NO_PAD2) && !defined(NO_PORTNAMES)
+	static const char *const cl2[BIG_CROWS] = { "Joy port:", "Mouse port:", "Joy keys:" };   /* 2.3: Amiga port 2 / port 1 */
+#elif !defined(NO_PAD2)
 	static const char *const cl2[BIG_CROWS] = { "Pad 1:", "Pad 2:", "Joy keys:" };
 #else
 	static const char *const cl2[BIG_CROWS] = { "Pad 1:", "Joy keys:" };
@@ -696,15 +933,15 @@ static void big_frame(void)
 	}
 	/* left: Machine, then Media down to the line the right column ends on */
 	box(12, y_mach, BIG_LW, 2 * big_lstep + FH + 3, " Machine ");
-	label(BIG_MGX, y_mach + FH + 1, "Model:");
-	label(BIG_MGX, y_mach + FH + 1 + big_lstep, "Speed:");
+	BIG_LABEL(12, BIG_MGX, y_mach + FH + 1, "Model:");
+	BIG_LABEL(12, BIG_MGX, y_mach + FH + 1 + big_lstep, "Speed:");
 	box(12, y_media, BIG_LW, y_end - y_media, " Media ");
-	for (i = 0; i < 4; i++) label(BIG_MGX, y_media + FH + 1 + i * big_lstep, ml[i]);
+	for (i = 0; i < 4; i++) BIG_LABEL(12, BIG_MGX, y_media + FH + 1 + i * big_lstep, ml[i]);
 	/* right: Screen Options, then Control */
 	box(BIG_RX, y_mach, 628 - BIG_RX, BIG_SROWS * big_rstep + FH + 3, " Screen Options ");
-	for (i = 0; i < BIG_SROWS; i++) label(BIG_RGX, y_mach + FH + 1 + i * big_rstep, sl[i]);
+	for (i = 0; i < BIG_SROWS; i++) BIG_LABEL(BIG_RX, BIG_RGX, y_mach + FH + 1 + i * big_rstep, sl[i]);
 	box(BIG_RX, y_ctl, 628 - BIG_RX, y_end - y_ctl, " Control ");
-	for (i = 0; i < BIG_CROWS; i++) label(BIG_RGX, y_ctl + FH + 1 + i * big_rstep, cl2[i]);
+	for (i = 0; i < BIG_CROWS; i++) BIG_LABEL(BIG_RX, BIG_RGX, y_ctl + FH + 1 + i * big_rstep, cl2[i]);
 	DrawBevelBox(rp, OX + BX(12), OY + BY(y_status), BX(616), BY(FH + 4), GT_VisualInfo, (ULONG)vi, GTBB_Recessed, TRUE, TAG_DONE);
 }
 #endif
@@ -731,6 +968,25 @@ static void draw_frame(struct SysMenu *m)
 	/* the status line sits in a recessed field */
 	DrawBevelBox(mwin->RPort, OX + BX(12), OY + BY(y_status), BX(616), BY(FH + 4), GT_VisualInfo, (ULONG)vi, GTBB_Recessed, TRUE, TAG_DONE);
 }
+
+#ifdef SOUNDMENU
+/* the AHI Mode submenu's first line: "AHI: <mode name>", or "AHI default" in Automatic. The name is
+ * looked up when the mode changes (ahi.device opened for it; not below a 68040, where AHI is greyed). */
+static char ahi_info_text[64] = "AHI default";
+static unsigned long ahi_info_id;
+static int ahi_info_done;
+static void ahi_info(struct SysMenu *m)
+{
+	char name[48];
+	int r;
+	if (ahi_info_done && ahi_info_id == m->ahimode) return;
+	ahi_info_done = 1; ahi_info_id = m->ahimode;
+	if (!m->ahimode) { strcpy(ahi_info_text, "AHI default"); return; }
+	r = Sys_AhiAllowed() ? Sys_AhiModeName(m->ahimode, name, sizeof name) : -1;
+	if (r > 0) sprintf(ahi_info_text, "AHI: %.48s", name);
+	else sprintf(ahi_info_text, r ? "AHI: $%08lX" : "AHI: $%08lX (not found)", m->ahimode);
+}
+#endif
 
 /* the checkmarks in the menus from the settings */
 static void set_checks(struct SysMenu *m)
@@ -759,7 +1015,14 @@ static void set_checks(struct SysMenu *m)
 		if (id == M_FASTTAPE) want = m->fasttape ? 1 : 0;
 		if (id == M_TAPESOUND) want = m->tapesound ? 1 : 0;
 		if (id == M_AUTOTAPE) want = m->autotape ? 1 : 0;
+#ifndef NO_AUTODISK
+		if (id == M_AUTODISK) want = m->autodisk ? 1 : 0;
+#endif
 		if (id == M_HDMISOUND) want = m->hdmisound ? 1 : 0;
+#ifdef SOUNDMENU
+		if (id == M_OUTPAULA) want = !(m->ahiout && Sys_AhiAllowed());   /* below a 68040 Paula plays, whatever is saved */
+		if (id == M_OUTAHI) want = m->ahiout && Sys_AhiAllowed();
+#endif
 #ifndef NO_USBPADS
 		if (id == M_USBPADS) want = m->usbpads ? 1 : 0;
 #endif
@@ -786,6 +1049,15 @@ static int make_menus(struct SysMenu *m)
 			nmx[i].nm_Label = (STRPTR)ml;
 			if (!m->rtg) nmx[i].nm_Flags |= NM_ITEMDISABLED;
 		}
+#endif
+#ifdef SOUNDMENU
+	ahi_info(m);
+	for (i = 0; nmx[i].nm_Type != NM_END; i++) {
+		int id = (int)(ULONG)nmx[i].nm_UserData;
+		if (id == M_OUTAHI && !Sys_AhiAllowed()) nmx[i].nm_Flags |= NM_ITEMDISABLED;
+		if (id == M_AHIMODESUB && !(m->ahiout && Sys_AhiAllowed())) nmx[i].nm_Flags |= NM_ITEMDISABLED;
+		if (id == M_AHIINFO) { nmx[i].nm_Label = (STRPTR)ahi_info_text; nmx[i].nm_Flags |= NM_ITEMDISABLED; }
+	}
 #endif
 	menustrip = CreateMenus(nmx, GTMN_FullMenu, TRUE, TAG_DONE);
 	/* the big menu: its own tick and Amiga-key images, BARDETAILPEN on BARBLOCKPEN */
@@ -944,7 +1216,7 @@ static int open_menu(struct SysMenu *m)
 	if (!g) { close_menu(); return 0; }
 	if (!make_menus(m)) { close_menu(); return 0; }
 	/* version, credit and build time (date and hh:mm) in the title bar */
-	sprintf(wintitle, "Arnold v2.2 for Amiga - core: Kevin Thacker - built %.6s %.4s %.5s", __DATE__, __DATE__ + 7, __TIME__);
+	sprintf(wintitle, "Arnold v2.3 for Amiga - core: Kevin Thacker - built %.6s %.4s %.5s", __DATE__, __DATE__ + 7, __TIME__);
 #ifndef NO_BIGMENU
 	if (Big_On) {   /* room at the left of the title bar for the big close gadget */
 		int n = Big_TitleWidth(OY) / (mscr->RastPort.Font ? mscr->RastPort.Font->tf_XSize : 8) + 1, l = strlen(wintitle);
@@ -1106,11 +1378,75 @@ static void rtgmode_auto(void)
  * next Continue / Power ON; kept by Save Prefs */
 static void pad2_set(struct SysMenu *m, int k)
 {
+#ifndef NO_PORTNAMES
+	static const char *const pt[SYS_PAD2_TYPES] = { "Mouse port: none. It is left to the mouse.",
+		"Mouse port (CPC joystick 2): joystick or 2-button pad.", "Mouse port (CPC joystick 2): CD32 pad.",
+		"Mouse port (CPC joystick 2): KTRL CD32+ (try if buttons flicker)." };
+#else
 	static const char *const pt[SYS_PAD2_TYPES] = { "Pad 2: none. Port 1 is left to the mouse.",
 		"Pad 2 (port 1, CPC joystick 2): joystick or 2-button pad.", "Pad 2 (port 1, CPC joystick 2): CD32 pad.",
 		"Pad 2 (port 1): KTRL CD32+ (try it if CD32 pad buttons flicker)." };
+#endif
 	m->pad2 = k >= 0 && k < SYS_PAD2_TYPES ? k : SYS_PAD2_NONE;
 	status(pt[m->pad2]);
+}
+#endif
+
+#ifdef SOUNDMENU
+/* Sound Output and AHI Mode (13 Dec 2026): used from the next Continue / Power ON, kept by Save Prefs;
+ * a choice here replaces the AHIMODE word until Arnold quits. AHI Mode is greyed with Paula: the
+ * pull-downs are built again (menus_dirty). */
+/* AHI on the AGA screen (z00p, 13 Dec 2026 ~22:00): with an Emu68 HDMI mode the sound comes out of the
+ * PiStorm's HDMI, heard only if the AGA picture goes out there too. Once per switch to AHI or mode pick,
+ * never at start-up nor on the RTG screen; 1 = warned (the status line says it). */
+static int ahi_aga_warn(struct SysMenu *m)
+{
+	struct EasyStruct es = { sizeof(struct EasyStruct), 0, (STRPTR)"AHI on the AGA screen",
+		(STRPTR)"AHI's sound comes out of the PiStorm's HDMI.\nOn the AGA screen you only hear it if the AGA\n"
+		"picture also goes out through that HDMI\n(e.g. a Flamethrower). Not tested yet.", (STRPTR)"OK" };
+	if (!m->ahiout || (m->rtg && !Sys_RtgDead) || !Sys_AhiIsHdmi(m->ahimode)) return 0;
+	/* the menu window is simple refresh: what Pick AHI Mode's requester covered is repaired in the
+	 * event loop, which this requester would hold up (a blank patch until OK, z00p 14 Dec 2026):
+	 * repair it first, as the loop's IDCMP_REFRESHWINDOW does (nothing to do if nothing was covered) */
+	GT_BeginRefresh(mwin); draw_frame(m); GT_EndRefresh(mwin, TRUE);
+	EasyRequest(mwin, &es, NULL);
+#ifndef NO_BIGMENU
+	sides();   /* the requester may have covered them */
+#endif
+	status(SYS_AHI_AGA_TEXT);
+	return 1;
+}
+static void sound_output(struct SysMenu *m, int ahi)
+{
+	int was = m->ahiout;
+	if (m->ahiout != ahi) menus_dirty = 1;
+	m->ahiout = ahi; m->ahifail = 0;
+	if (ahi && !was && ahi_aga_warn(m)) return;
+	status(ahi ? "Sound Output: AHI, from the next Continue / Power ON." : "Sound Output: Paula, from the next Continue / Power ON.");
+}
+static void ahimode_pick(struct SysMenu *m)
+{
+	char t[96];
+	unsigned long id = m->ahimode;
+	int r = Sys_AhiModePick(mwin, mscr, &id);
+#ifndef NO_BIGMENU
+	sides();   /* the requester may have covered them */
+#endif
+	if (r < 0) { status("AHI Mode: no ahi.device (version 4 or later) found."); return; }
+	if (!r) { status("AHI Mode: unchanged."); return; }
+	m->ahimode = id; m->ahiout = 1; m->ahifail = 0;   /* picking a mode also sets Sound Output to AHI */
+	menus_dirty = 1;
+	ahi_info(m);
+	if (ahi_aga_warn(m)) return;
+	sprintf(t, strlen(ahi_info_text) <= 38 ? "%s, from the next Continue / Power ON." : "%s, from the next start.", ahi_info_text);
+	status(t);
+}
+static void ahimode_auto(struct SysMenu *m)
+{
+	m->ahimode = 0; m->ahifail = 0;
+	menus_dirty = 1;
+	if (ahi_aga_warn(m)) return;
+	status("AHI Mode: Automatic (AHI Prefs' mode), from the next Continue / Power ON.");
 }
 #endif
 
@@ -1133,10 +1469,10 @@ static int menu_pick(struct SysMenu *m, struct MenuItem *item)
 	case M_RTGPICK: rtgmode_pick(); break;
 	case M_RTGAUTO: rtgmode_auto(); break;
 #endif
-	case M_LOADCART: take_strings(m); if (ask_file("Insert cartridge (.cpr)", m->cart)) set_string(G_CART, m->cart); break;
-	case M_LOADA: take_strings(m); if (ask_file("Disk for drive A (.dsk)", m->diska)) set_string(G_DISKA, m->diska); break;
-	case M_LOADB: take_strings(m); if (ask_file("Disk for drive B (.dsk)", m->diskb)) set_string(G_DISKB, m->diskb); break;
-	case M_LOADTAPE: take_strings(m); if (ask_file("Insert tape (.cdt)", m->tape)) set_string(G_TAPE, m->tape); break;
+	case M_LOADCART: take_strings(m); if (ASK_FILE("Insert cartridge (.cpr)", m->cart, 0)) set_string(G_CART, m->cart); break;
+	case M_LOADA: take_strings(m); if (ASK_FILE(TITLE_DISKA, m->diska, 1)) set_string(G_DISKA, m->diska); break;
+	case M_LOADB: take_strings(m); if (ASK_FILE(TITLE_DISKB, m->diskb, 1)) set_string(G_DISKB, m->diskb); break;
+	case M_LOADTAPE: take_strings(m); if (ASK_FILE(TITLE_TAPE, m->tape, 2)) set_string(G_TAPE, m->tape); break;
 	case M_REWIND: rewind_tape(m); break;
 	case M_EJECTALL: set_string(G_CART, ""); set_string(G_DISKA, ""); set_string(G_DISKB, ""); set_string(G_TAPE, ""); break;
 	case M_KEYS: Sys_ShowPicture(mscr, "PROGDIR:Keyboard.iff"); redraw_after_picture(m); break;
@@ -1157,8 +1493,22 @@ static int menu_pick(struct SysMenu *m, struct MenuItem *item)
 		status("This cartridge has no game settings.");
 		break;
 	case M_QUIT: return SYS_MENU_QUIT;
+#ifdef SOUNDMENU
+	case M_SOUND: m->sound = checked; m->hdmifail = 0; m->ahifail = 0; break;
+	case M_OUTPAULA: case M_OUTAHI: sound_output(m, id == M_OUTAHI); break;
+	case M_AHIPICK: ahimode_pick(m); break;
+	case M_AHIAUTO: ahimode_auto(m); break;
+#else
 	case M_SOUND: m->sound = checked; m->hdmifail = 0; break;
+#endif
+#ifdef SOUNDMENU
+	case M_HIRES: m->hires = checked;   /* say what it does (z00p, 14 Dec 2026) */
+		status(checked ? "Hires: sharp 80-column text (CPC mode 2); slower, so not for games."
+		               : "Hires off: the normal screen for games (80-column text is squeezed).");
+		break;
+#else
 	case M_HIRES: m->hires = checked; break;
+#endif
 	case M_TALL: m->tall = checked; break;
 	case M_WIDE: m->wide = checked; break;
 	case M_RTG: rtg_set(m, checked); m->hdmifail = 0;
@@ -1189,6 +1539,11 @@ static int menu_pick(struct SysMenu *m, struct MenuItem *item)
 	case M_AUTOTAPE: m->autotape = checked;
 		status(checked ? "Auto-start tapes: Power ON types RUN\" and presses PLAY." : "Auto-start tapes off: type RUN\" yourself.");
 		break;
+#ifndef NO_AUTODISK
+	case M_AUTODISK: m->autodisk = checked;
+		status(checked ? "Auto-start disks: Power ON types RUN\" or |CPM for the disk in A." : "Auto-start disks off: Power ON types nothing, as a real CPC.");
+		break;
+#endif
 	case M_SKIP0: case M_SKIP1: case M_SKIP2: case M_SKIP3: case M_SKIP5: m->skip = skip_values[id - M_SKIP0]; break;
 	case M_REF1: case M_REF2: case M_REF3: case M_REF4: m->refresh = id - M_REF1 + 1; break;
 	case M_JOY0: case M_JOY1: case M_JOY2: case M_JOY3: m->joykeys = id - M_JOY0; break;
@@ -1266,9 +1621,11 @@ int Sys_Menu(struct SysMenu *m)
 					case 0x32: if (m->can_continue) { result = SYS_MENU_SHOT; done = 1; } break;
 					case 0x12: edit_keymap(m); if (menus_dirty) { menus_dirty = 0; refresh_menus(m); } break;
 					case 0x24: result = SYS_MENU_SAVEGAME; done = 1; break;
+#ifndef SOUNDMENU   /* D: the RTG screen; with the Sound menu the icon chooses the screen */
 					case 0x22: rtg_set(m, !m->rtg); reopen = 1; done = 1; break;
+#endif
 					case 0x36: scan_set(m, (m->scan + 1) % SYS_SCANS); refresh_menus(m); draw_settings(m); break;   /* N: next RTG scanlines */
-					case 0x28: take_strings(m); if (ask_file("Insert cartridge (.cpr)", m->cart)) set_string(G_CART, m->cart); break;   /* L: Load cartridge */   /* D: the RTG screen (Display menu) */
+					case 0x28: take_strings(m); if (ASK_FILE("Insert cartridge (.cpr)", m->cart, 0)) set_string(G_CART, m->cart); break;   /* L: Load cartridge */   /* D: the RTG screen (Display menu) */
 					case 0x27: Sys_ShowPicture(mscr, "PROGDIR:Keyboard.iff"); redraw_after_picture(m); break;
 #ifndef NO_RTGMODE
 					case 0x37: if (m->rtg) { rtgmode_pick(); menus_dirty = 0; refresh_menus(m); } break;   /* M: RTG mode, Pick mode... */
@@ -1277,13 +1634,13 @@ int Sys_Menu(struct SysMenu *m)
 				}
 				else if (cls == IDCMP_GADGETUP) {
 					switch (gd->GadgetID) {
-					case G_CARTLOAD: take_strings(m); if (ask_file("Insert cartridge (.cpr)", m->cart)) set_string(G_CART, m->cart); break;
-					case G_DISKALOAD: take_strings(m); if (ask_file("Disk for drive A (.dsk)", m->diska)) set_string(G_DISKA, m->diska); break;
-					case G_DISKBLOAD: take_strings(m); if (ask_file("Disk for drive B (.dsk)", m->diskb)) set_string(G_DISKB, m->diskb); break;
+					case G_CARTLOAD: take_strings(m); if (ASK_FILE("Insert cartridge (.cpr)", m->cart, 0)) set_string(G_CART, m->cart); break;
+					case G_DISKALOAD: take_strings(m); if (ASK_FILE(TITLE_DISKA, m->diska, 1)) set_string(G_DISKA, m->diska); break;
+					case G_DISKBLOAD: take_strings(m); if (ASK_FILE(TITLE_DISKB, m->diskb, 1)) set_string(G_DISKB, m->diskb); break;
 					case G_CARTEJECT: set_string(G_CART, ""); break;
 					case G_DISKAEJECT: set_string(G_DISKA, ""); break;
 					case G_DISKBEJECT: set_string(G_DISKB, ""); break;
-					case G_TAPELOAD: take_strings(m); if (ask_file("Insert tape (.cdt)", m->tape)) set_string(G_TAPE, m->tape); break;
+					case G_TAPELOAD: take_strings(m); if (ASK_FILE(TITLE_TAPE, m->tape, 2)) set_string(G_TAPE, m->tape); break;
 					case G_TAPEEJECT: set_string(G_TAPE, ""); break;
 					case G_TAPEREW: rewind_tape(m); break;
 					case G_POWER: result = SYS_MENU_POWER; done = 1; break;
@@ -1311,8 +1668,13 @@ int Sys_Menu(struct SysMenu *m)
 							"Joy keys: cursors move, X fire, Z fire 2." };
 						m->joykeys = code <= 3 ? code : 0; refresh_menus(m); status(jt[m->joykeys]); break; }
 					case G_PAD: {   /* Control: Pad 1, the pad in port 2 = CPC joystick 1 */
+#if !defined(NO_PORTNAMES) && !defined(NO_PAD2)
+						static const char *const pt[3] = { "Joy port (CPC joystick 1): joystick or 2-button pad.",
+							"Joy port (CPC joystick 1): CD32 pad.", "Joy port (CPC joystick 1): KTRL CD32+ (try if buttons flicker)." };
+#else
 						static const char *const pt[3] = { "Pad 1 (port 2, CPC joystick 1): joystick or 2-button pad.",
 							"Pad 1 (port 2, CPC joystick 1): CD32 pad.", "Pad 1 (port 2): KTRL CD32+ (try it if CD32 pad buttons flicker)." };
+#endif
 						m->pad = code <= 2 ? code : 0; refresh_menus(m); status(pt[PAD_IX(m)]); break; }
 #ifndef NO_PAD2
 					case G_PAD2: pad2_set(m, code); refresh_menus(m); break;   /* Control: Pad 2, port 1 = CPC joystick 2 */

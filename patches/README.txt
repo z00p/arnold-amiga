@@ -1,6 +1,6 @@
-Arnold for Amiga 2.2 - patch set and Amiga build
+Arnold for Amiga 2.3 - patch set and Amiga build
 ================================================
-30 November 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
+16 December 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
 
 This package holds the changes made to Arnold while porting it to 68k AmigaOS 3.x (AGA),
 as patches against the upstream source, plus a ready-to-run Amiga build.
@@ -249,6 +249,18 @@ Monitor and tape:
        (the VSYNC bit, keyboard and joystick, tape, the sound chip) now are too: a
        game polling the VSYNC bit saw it 4 NOPs late before.
 
+2.3 (Amiga host only): the core patches are 2.2's. 0050 holds the new host code:
+Auto-start disks, typing the core's AMSDOS autorun command after Power ON (NO_AUTODISK);
+file requesters by type (NO_TYPEFILTER) with ASL's Pattern gadget (NO_PATTERNGAD) and
+their own first drawers, CARTDIR= DISKDIR= TAPEDIR= (NO_MEDIADIRS); the menu's Joy port and
+Mouse port names (NO_PORTNAMES); the Sound menu (Sound Output Paula or AHI in any AHI
+mode, AHI Mode; SOUNDMENU, which the Makefile now sets, and NO_SOUNDMENU leaves it out);
+the big RTG menu across the whole width of a widescreen mode with file extensions
+(NO_WIDEMENU, NO_WIDELABEL, NO_WIDEEXT); its font used again when an earlier run left it
+loaded (NO_FONTLEFT); Pad 2 as a CD32 pad read only while one answers in port 1
+(NO_PAD2ID); and Space only Space with the joy keys off (NO_SPACEFIRE). 0051 (headless)
+can auto-start a disk the same way (AUTODISK=1 with DISKA=; NO_AUTODISK).
+
 2.2 (Amiga host only): the core patches are 2.1.1's. 0049 (rtgfw) adds the RTG screen mode
 choice (src/rtg_mode.c from rtg-framework master 989a39d, on the 2.1 copy). 0050 holds the
 new host code: the big RTG menu at 1920x1080 / 1280x720 (NO_BIGMENU), the RTG play mode
@@ -306,6 +318,9 @@ How it was tested
   VSYNC probes now match exactly. Over 1500 frames, patch 46 changes 9 of 81 cartridges
   (all in their sound) and patch 47 moves the timing of 62; both checked in play on
   an A1200. With NO_PRI_CLEAR and NO_PPI_IOTIME the build matches 1.8 on all 81.
+- 2.3 (patches 50-51 only): with NO_AUTODISK, NO_TYPEFILTER, NO_MEDIADIRS, NO_PORTNAMES,
+  NO_SOUNDMENU, NO_WIDEMENU, NO_WIDELABEL, NO_WIDEEXT, NO_FONTLEFT, NO_PAD2ID and
+  NO_SPACEFIRE the object code is 2.2's but the version strings. Patches 1-49 are 2.2's.
 - 2.2 (patches 49-50 only): with NO_BIGMENU, NO_RTGMODE, NO_PAD2 and NO_MEDIANAME the
   object code is 2.1.1's but the version strings. Patches 1-48 and 51 are 2.1.1's.
 - 2.1.1 (patch 50 only): with NO_USBPADS and NO_KTRLONCE the object code is 2.1's but
@@ -336,44 +351,53 @@ Amiga build
 See amiga/Arnold/README.txt. In short: CPC 6128 Plus / GX4000 cartridges (.cpr), disks
 (.dsk, with the system cartridge's BASIC and AMSDOS) and snapshots (.sna). It needs a
 68040 or better (PiStorm/Emu68 or a 68040/68060 card) and AGA or an RTG card, with sound
-through Paula. Help opens the menu. New in 2.2: on a 1080p or 720p RTG output the menu
-opens big and sharp (1920x1080 or 1280x720, whole-number scaling); the RTG screen mode for
-play can be picked (RTGMODE=, Display > RTG mode); a joystick or pad in port 1 is the CPC's
-second joystick, for two players; the menu's media fields show file names. 2.1.1 brought:
-USB pads are an option, off by default (on some setups lowlevel.library read the pad in
-port 2 a second time); "KTRL CD32+" reads the pad once a frame. 2.1 brought: when a board's vblank timing can't be
-measured, the RTG screen reopens as one page instead of staying blank; RTGVBL=0 reaches
-Arnold-060; a longer CD32 latch wait; PadTest.dsk shows joystick 0 as games read it;
-without AGA or RTG, a message says what Arnold needs.
-2.0 brought: the program Arnold with two presets as white
-cartridges, AGA and RTG; on a 68060 card Arnold starts Arnold-060 by itself; CD32 pads read
-the way FAmiga reads them (Afrotechmods) and a "KTRL CD32+" pad type; launcher words (AGA,
-RTG, ONEGAME, PROFILE=, PREFS=), ENV:AmiEmu/Display and return codes, as in AmiPCEngine,
-AmiGameBoy and AmiMSX; BigMig (MiSTer) is no longer supported.
-1.9 brought: on the RTG screen with HDMI sound, a missed timing
-check in the frame lock no longer holds up the emulation for a whole frame (the occasional
-small hitch some sessions had every few seconds), and the I/O timing patches (0046, 0047).
-1.8 brought: less delay from joystick to picture (on a PiStorm A1200
-about 7 ms less on the RTG screen with HDMI sound, about 5 ms on AGA): the frame ends at
-the CPC's VSYNC (patch 0041), the stick is read again at the game's read (0044, JOYREREAD=)
-and on the RTG screen each frame starts as late as it safely can (LSMARGIN=); the RTG frame
-lock flips between two pages; the Z80 timing fix (0043); 1.8 states load in 1.7 (0042).
-1.7.1 read the CD32 pad's buttons again (host code only). 1.7 brought: on the RTG screen with HDMI sound (or no sound) each frame is
-timed to the display's refresh (RTGLOCK=), so none is dropped or shown twice, and an occasional
-black frame is gone; on the AGA screen heavy frames get 4 ms more time (LEAD=) and black pens
-share entry 0 again (patch 0040); Sound tone (Bright, Soft or Warm, Soft by default) for Paula
-and HDMI sound. 1.6 brought HDMI sound on the RTG screen of a PiStorm with a Pi 4 or CM4
-(16-bit stereo through AHI and the separately installed emu68hdmi.audio driver). 1.5 brought fast-forward
-(hold ` , the key left of 1), auto-start tapes (the load command typed after Power ON), black
-pens off palette entry 0 (Amiga colour 0 shows the border colour) and on-screen messages that
-show on RTG screens with scanlines. 1.4 brought
-exact save states (four slots per game, Left/Right Amiga + F1-F4), tear-free RTG writes timed
-to the vertical blank, the BigMig preset on the RTG screen and a small speed gain. 1.3 brought a smoother AGA display (only the bitplanes in use are
-shown, and the log is no longer written to disk every second). 1.2 added an optional RTG screen
-(experimental, with scanlines and the Arnold RTG preset) and Games.db, settings for known
-games by image CRC-32.
+through Paula or AHI. Help opens the menu. New in 2.3: Auto-start disks (Power ON with a
+disk in drive A types RUN" or |CPM); file requesters that list only their own kind of
+file, with a Pattern field, opening first in the carts, disks and tapes drawers; Joy
+port and Mouse port in the menu; a Sound menu (Paula or AHI in any AHI mode, on the AGA
+and RTG screens; the HDMI sound item is now Sound Output AHI); Hires screen, Frame skip
+and Refresh in the Display menu, and no RTG screen switch in the menu (the icon chooses
+the screen); the big RTG menu fills the whole width and shows file extensions; Mouse
+port as a CD32 pad reads port 1 only while one answers there; with the joy keys off,
+Space is just Space. 2.2 brought: on a 1080p or 720p RTG output the menu opens big and
+sharp (1920x1080 or 1280x720, whole-number scaling); the RTG screen mode for play can be
+picked (RTGMODE=, Display > RTG mode); a joystick or pad in port 1 is the CPC's second
+joystick, for two players; the menu's media fields show file names. 2.1.1 brought: USB
+pads are an option, off by default (on some setups lowlevel.library read the pad in port
+2 a second time); "KTRL CD32+" reads the pad once a frame. 2.1 brought: when a board's
+vblank timing can't be measured, the RTG screen reopens as one page instead of staying
+blank; RTGVBL=0 reaches Arnold-060; a longer CD32 latch wait; PadTest.dsk shows joystick
+0 as games read it; without AGA or RTG, a message says what Arnold needs. 2.0 brought:
+the program Arnold with two presets as white cartridges, AGA and RTG; on a 68060 card
+Arnold starts Arnold-060 by itself; CD32 pads read the way FAmiga reads them
+(Afrotechmods) and a "KTRL CD32+" pad type; launcher words (AGA, RTG, ONEGAME, PROFILE=,
+PREFS=), ENV:AmiEmu/Display and return codes, as in AmiPCEngine, AmiGameBoy and AmiMSX;
+BigMig (MiSTer) is no longer supported. 1.9 brought: on the RTG screen with HDMI sound,
+a missed timing check in the frame lock no longer holds up the emulation for a whole
+frame (the occasional small hitch some sessions had every few seconds), and the I/O
+timing patches (0046, 0047). 1.8 brought: less delay from joystick to picture (on a
+PiStorm A1200 about 7 ms less on the RTG screen with HDMI sound, about 5 ms on AGA): the
+frame ends at the CPC's VSYNC (patch 0041), the stick is read again at the game's read
+(0044, JOYREREAD=) and on the RTG screen each frame starts as late as it safely can
+(LSMARGIN=); the RTG frame lock flips between two pages; the Z80 timing fix (0043); 1.8
+states load in 1.7 (0042). 1.7.1 read the CD32 pad's buttons again (host code only). 1.7
+brought: on the RTG screen with HDMI sound (or no sound) each frame is timed to the
+display's refresh (RTGLOCK=), so none is dropped or shown twice, and an occasional black
+frame is gone; on the AGA screen heavy frames get 4 ms more time (LEAD=) and black pens
+share entry 0 again (patch 0040); Sound tone (Bright, Soft or Warm, Soft by default) for
+Paula and HDMI sound. 1.6 brought HDMI sound on the RTG screen of a PiStorm with a Pi 4
+or CM4 (16-bit stereo through AHI and the separately installed emu68hdmi.audio driver).
+1.5 brought fast-forward (hold ` , the key left of 1), auto-start tapes (the load
+command typed after Power ON), black pens off palette entry 0 (Amiga colour 0 shows the
+border colour) and on-screen messages that show on RTG screens with scanlines. 1.4
+brought exact save states (four slots per game, Left/Right Amiga + F1-F4), tear-free RTG
+writes timed to the vertical blank, the BigMig preset on the RTG screen and a small
+speed gain. 1.3 brought a smoother AGA display (only the bitplanes in use are shown, and
+the log is no longer written to disk every second). 1.2 added an optional RTG screen
+(experimental, with scanlines and the Arnold RTG preset) and Games.db, settings for
+known games by image CRC-32.
 
-Builds: Arnold (68040; the one for PiStorm/Emu68) and Arnold-060 (68060, BigMig). Both
+Builds: Arnold (68040; the one for PiStorm/Emu68) and Arnold-060 (68060 cards). Both
 are soft-float, with no FPU needed. 1.6's -O3 and 68030 builds are gone.
 
 Built with: bebbo's amiga-gcc (codeberg.org/bebbo/amiga-gcc), -noixemul;

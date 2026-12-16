@@ -14,6 +14,13 @@ extern int Big_SX, Big_SY;    /* its scale (1, 1 on any other menu screen) */
 extern int Big_DX;            /* across it is Big_SX / Big_DX (720: 3 / 2, the 4:3 middle) */
 extern int Big_Base;          /* the big font's baseline row in screen pixels */
 #define BX(n) ((n) * Big_SX / Big_DX)
+#ifndef NO_WIDEMENU
+/* the font's, the logo's and the pictures' scale across: the 4:3 area's (1080: 2, 720: 3 / 2), also
+ * when the layout fills the width of a widescreen mode (Big_SX 3 or 2), so they keep their shape and
+ * sit centred in their wider places (15 Dec 2026) */
+extern int Big_FX, Big_FDX;
+#define FXN(n) ((n) * Big_FX / Big_FDX)
+#endif
 #define BY(n) ((n) * Big_SY)
 /* text: the layout puts a baseline 6 rows under the top of topaz 8's cell; on the big screen that
  * cell's top is scaled and the big font's own baseline added, so any font sits right in it */
@@ -25,6 +32,10 @@ extern int Big_Base;          /* the big font's baseline row in screen pixels */
 unsigned long Big_FindMode(int choice, int skip, int *w, int *h, int *depth);
 /* the Pixel font for Big_SX x Big_SY (topaz 8 blown up if there's none), added to the system (NULL: failed) */
 struct TextAttr *Big_Font(void);
+#ifndef NO_FONTLEFT
+/* the fonts and marks freed (also at exit); a font still open somewhere is logged and left */
+void Big_FreeFonts(void);
+#endif
 /* the menu's checkmark and Amiga-key images to match the font (ink, paper: pens 0-3), NULL: the system's */
 struct Image *Big_Mark(int key, int ink, int paper);
 /* the logo redrawn at Big_SX x Big_SY: runs of (pen, x, y, length) in screen pixels, NULL: none */

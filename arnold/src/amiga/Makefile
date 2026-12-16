@@ -10,6 +10,9 @@ FPU ?= -msoft-float
 OPT ?= -O2
 CC = m68k-amigaos-gcc
 CFLAGS = -m$(CPU) $(FPU) $(OPT) -fomit-frame-pointer -std=gnu89 -fcommon -noixemul -w -I.. -DCPC_NODEBUGGER
+# the Sound menu (2.3): standard from 2.3 (Sound On, Sound tone, Sound Output Paula / AHI, AHI Mode);
+# NO_SOUNDMENU (in OPT or DEFS) builds 2.2's Options items instead
+CFLAGS += $(if $(findstring NO_SOUNDMENU,$(OPT) $(DEFS)),,-DSOUNDMENU)
 LDFLAGS = -noixemul -s
 LIBS = -lm
 

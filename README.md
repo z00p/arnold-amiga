@@ -19,8 +19,8 @@ and asked for it to keep the Arnold name.
   if you prefer. The menu fits a 200-line NTSC screen.
 - Full speed with sound on a PiStorm A1200, including Sonic GX at 50 fps without frame skip
   (see What to expect); the hot code is shaped for Emu68 and built with a recorded profile. Fast vertical scrolling moves the picture in a taller chip RAM buffer
-  (about 0.5 MB more chip RAM; `NOVSHIFT` turns it off). Paula sound, 8-bit stereo. Frame skip for slower machines, with every
-  drawn frame exact.
+  (about 0.5 MB more chip RAM; `NOVSHIFT` turns it off). Paula sound (8-bit stereo) or AHI. Frame skip for slower
+  machines, with every drawn frame exact.
 - Menu on Help: media, sound, screen mode, full height (`TALL`, all 272 lines), wide (`WIDE`, 362 of the 384 columns), frame skip,
   joystick-from-keyboard, per-game settings (also for disk games), keyboard map, IFF and PNG
   screenshots. Workbench presets with ToolTypes. Per-game key remap (`REMAP=RSHIFT:M`; a
@@ -35,12 +35,29 @@ and asked for it to keep the Arnold name.
   menu cycles the scanline options. Frames are written just after the display's vertical blank, so
   there is no tearing (`RTGVBL=0` for the old immediate writes). Off by default: the AGA screen is
   unchanged.
+- Auto-start disks (2.3): after Power ON or Reset with a disk in drive A on a 664, 6128 or Plus,
+  Arnold types the command that starts it (`RUN"` with the program, or `|CPM`; f1 first on the Plus),
+  picked from the disk's directory the way the Windows Arnold does. A disk with no clear program
+  stays at BASIC. Options menu, `AUTODISK=0|1`, on by default. Started from a launcher such as Lupa
+  (`ONEGAME`), a disk game now starts by itself, as tape games already did.
+- File requesters (2.3): Insert cartridge lists only cartridges, the disk requesters only disk images
+  (.dsk, .edsk, .dif) and Insert tape only tapes (.cdt, .tzx); `#?` in the Pattern field lists every
+  file. The first time, each opens in its own drawer beside the programs (`carts`, `disks`,
+  `tapes`), or where `CARTDIR=`, `DISKDIR=` and `TAPEDIR=` say.
+- Sound menu (2.3): Sound On, Sound tone, Sound Output (Paula, the default, or AHI) and AHI Mode
+  (Pick AHI Mode... or Automatic), on the AGA and RTG screens; `AHIMODE=OFF|AUTO|<mode ID>`. AHI plays
+  on an AHI sound card or the PiStorm's HDMI audio (16-bit stereo) and needs a 68040 or 68060. The
+  old HDMI sound item is now Sound Output AHI in the HDMI low latency mode (`HDMISOUND=1` and old
+  prefs files still work). AHI on the AGA screen with the PiStorm's HDMI sound is untested: it's only
+  heard if the AGA picture also goes out through that HDMI.
 - Big RTG menu (2.2): on a 1080p or 720p RTG output the menu opens at 1920x1080 or 1280x720 with
-  whole-number scaling, so text and pictures stay sharp (`BIGMENU=0` for the classic menu).
+  whole-number scaling, so text and pictures stay sharp (`BIGMENU=0` for the classic menu). From 2.3 it
+  fills the whole width of the screen and shows file extensions (`BIGMENU=4:3` for the 2.2 layout).
 - RTG screen mode for play (2.2): Display > RTG mode > Pick mode... or `RTGMODE=AUTO|<w>x<h>|$<ModeID>`;
   Save Prefs keeps it.
-- Two players (2.2): Pad 2 reads a joystick or pad in Amiga port 1 as the CPC's second joystick
-  (`PAD2=NONE|JOYSTICK|CD32|KTRL`).
+- Two players (2.2): a joystick or pad in Amiga port 1 is the CPC's second joystick
+  (`PAD2=NONE|JOYSTICK|CD32|KTRL`). From 2.3 the menu calls the two ports Joy port and Mouse port,
+  as on the Amiga's case (Pad 1 and Pad 2 before).
 - Game settings database (`Games.db` in the drawer): settings for known games (wide, full height,
   key remap, joy keys), found by the CRC-32 of the cartridge, disk or tape; a game's own
   Save for game settings always win.
@@ -108,18 +125,18 @@ picture is steady (`RTGLOCK=0|1|2`, 1 by default; Paula can't follow the display
 frames keep the Amiga's clock unless `RTGLOCK=2`); an occasional black frame is gone. On the AGA
 screen heavy frames get 4 ms more time (`LEAD=us`, 0 = off), and black pens share colour 0 again
 while the border is black (core patch 0040), which wins back about half of 1.5's AGA slowdown.
-Options menu "Sound tone" (`TONE=BRIGHT|SOFT|WARM`) takes the edge off the CPC's sound on Paula and
+"Sound tone" (Options menu; the Sound menu from 2.3; `TONE=BRIGHT|SOFT|WARM`) takes the edge off the CPC's sound on Paula and
 HDMI alike, Soft by default; Arnold switches the Amiga's own audio filter off while Paula plays so
 the two outputs sound the same, and puts it back on Help and Exit. 1.7 ships two builds,
 `Arnold` (68040, PiStorm/Emu68) and `Arnold-060` (68060, BigMig).
 
 HDMI sound (1.6): on a PiStorm with a Raspberry Pi 4 or CM4, the RTG screen can play its sound over
 HDMI instead of Paula, as 16-bit stereo, through AHI and the emu68hdmi.audio driver (installed
-separately; it is not part of Arnold). Options menu "HDMI sound (RTG screen)", `HDMISOUND=0|1`, off by
-default. On the AGA screen, or if another program has the driver, the sound stays on Paula and the
-menu says so; Arnold tries HDMI again on each Continue. On our A1200 and TV the HDMI sound landed
-nearer the picture than Paula's. Also in 1.6: save states load again in the -040-Max and -060-Max
-builds (1.5's refused them on a PiStorm A1200).
+separately; it is not part of Arnold). In 1.6 to 2.2 this was the Options menu's "HDMI sound (RTG
+screen)", `HDMISOUND=0|1`; from 2.3 it is Sound Output AHI in the Sound menu. If another program has
+the driver, the sound stays on Paula and the menu says so; Arnold tries again on each Continue. On
+our A1200 and TV the HDMI sound landed nearer the picture than Paula's. Also in 1.6: save states
+load again in the -040-Max and -060-Max builds (1.5's refused them on a PiStorm A1200).
 
 Fast-forward (1.5): hold the ` key (left of 1) and the CPC runs as fast as the Amiga allows: no
 50 Hz wait, about 10 pictures a second, no sound, and a ">>" symbol at the top left. The emulation
@@ -198,7 +215,7 @@ skipped, Plus sprites merged only where they cover the line and only at the pixe
 | Path | What |
 |---|---|
 | `arnold/src/cpc` | Arnold core with the port's changes (each marked "Amiga port") |
-| `arnold/src/amiga` | AmigaOS host: AGA screen and c2p, RTG screen, Paula sound, menu, prefs, Games.db, Workbench, key scripts |
+| `arnold/src/amiga` | AmigaOS host: AGA screen and c2p, RTG screen, Paula and AHI sound, menu, prefs, Games.db, Workbench, key scripts |
 | `arnold/src/amiga/rtgfw` | The RTG display framework (vendored, MIT) |
 | `arnold/src/headless` | Headless x86 host for pixel-exact checks, disk tests and WAV output |
 | `patches/` | The changes as a patch series against upstream Arnold |
