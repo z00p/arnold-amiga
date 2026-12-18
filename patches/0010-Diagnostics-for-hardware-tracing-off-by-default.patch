@@ -1,6 +1,6 @@
-From 97183d509b2c3c35baa0301d83e1b1a0ee80d399 Mon Sep 17 00:00:00 2001
+From 627c573c1a2364aa43d5838786d1f1448a64650f Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Wed, 16 Dec 2026 12:35:20 +0000
+Date: Fri, 18 Dec 2026 11:04:54 +0000
 Subject: [PATCH 10/51] Diagnostics for hardware tracing (off by default)
 
 TRACE_HW: per-line trace of CRTC, Gate Array and ASIC writes for a chosen

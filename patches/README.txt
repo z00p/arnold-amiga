@@ -1,6 +1,6 @@
-Arnold for Amiga 2.3 - patch set and Amiga build
+Arnold for Amiga 2.4 - patch set and Amiga build
 ================================================
-16 December 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
+17 December 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
 
 This package holds the changes made to Arnold while porting it to 68k AmigaOS 3.x (AGA),
 as patches against the upstream source, plus a ready-to-run Amiga build.
@@ -249,6 +249,13 @@ Monitor and tape:
        (the VSYNC bit, keyboard and joystick, tape, the sound chip) now are too: a
        game polling the VSYNC bit saw it 4 NOPs late before.
 
+2.4 (Amiga host only): the core patches are 2.3's. 0049 (rtgfw) has one fix, ported from
+AmiC64's copy of rtgfw: with the anchor pan below the caller's priority (RTG + AHI, or no
+sound), a caller late every frame never let the pan run, and the picture froze while the
+game and its sound carried on. vt_present now raises a pan still below the caller 25 ms
+later, and an anchor whose pan was raised that way is left out of the phase (its reading
+is the caller's present, not the blank). 0050 changes only the version strings.
+
 2.3 (Amiga host only): the core patches are 2.2's. 0050 holds the new host code:
 Auto-start disks, typing the core's AMSDOS autorun command after Power ON (NO_AUTODISK);
 file requesters by type (NO_TYPEFILTER) with ASL's Pattern gadget (NO_PATTERNGAD) and
@@ -318,6 +325,11 @@ How it was tested
   VSYNC probes now match exactly. Over 1500 frames, patch 46 changes 9 of 81 cartridges
   (all in their sound) and patch 47 moves the timing of 62; both checked in play on
   an A1200. With NO_PRI_CLEAR and NO_PPI_IOTIME the build matches 1.8 on all 81.
+- 2.4 (patches 49-50 only): the fix has no switch. The release programs rebuild byte for
+  byte from this source with their own build date and time. Patches 1-48 and 51 are
+  2.3's. On an A1200 (PiStorm32, 1080p, Sonic GX, 90 s runs) 2.3 and 2.4 give the same
+  frame rate on RTG + AHI, RTG + Paula and AGA; with a program hogging the CPU, 2.3
+  showed 38 of 4501 frames and 2.4 showed 4473.
 - 2.3 (patches 50-51 only): with NO_AUTODISK, NO_TYPEFILTER, NO_MEDIADIRS, NO_PORTNAMES,
   NO_SOUNDMENU, NO_WIDEMENU, NO_WIDELABEL, NO_WIDEEXT, NO_FONTLEFT, NO_PAD2ID and
   NO_SPACEFIRE the object code is 2.2's but the version strings. Patches 1-49 are 2.2's.
@@ -351,7 +363,9 @@ Amiga build
 See amiga/Arnold/README.txt. In short: CPC 6128 Plus / GX4000 cartridges (.cpr), disks
 (.dsk, with the system cartridge's BASIC and AMSDOS) and snapshots (.sna). It needs a
 68040 or better (PiStorm/Emu68 or a 68040/68060 card) and AGA or an RTG card, with sound
-through Paula or AHI. Help opens the menu. New in 2.3: Auto-start disks (Power ON with a
+through Paula or AHI. Help opens the menu. New in 2.4: on the RTG screen with AHI or no
+sound, the picture no longer freezes while another program keeps the CPU busy. 2.3
+brought: Auto-start disks (Power ON with a
 disk in drive A types RUN" or |CPM); file requesters that list only their own kind of
 file, with a Pattern field, opening first in the carts, disks and tapes drawers; Joy
 port and Mouse port in the menu; a Sound menu (Paula or AHI in any AHI mode, on the AGA

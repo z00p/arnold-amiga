@@ -1,6 +1,6 @@
-From 3509a2065c3ec4fbff3f1cd66a8da49efcf1d681 Mon Sep 17 00:00:00 2001
+From 57aab2bd846bd1334a146d8e469706b0c8e71401 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Wed, 16 Dec 2026 12:35:25 +0000
+Date: Fri, 18 Dec 2026 11:05:04 +0000
 Subject: [PATCH 29/51] Disk drives: an 80-track image gets an 80-track drive
 
 Drive A is a 43-track 3" drive, so the head stopped at track 42 on 80-track

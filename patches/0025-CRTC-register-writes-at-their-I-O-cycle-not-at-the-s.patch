@@ -1,6 +1,6 @@
-From d5cd02dd3a99b0cc3a0a206e4ee63a826748f556 Mon Sep 17 00:00:00 2001
+From 459e2f0695382ba6e3b5184f40c6b0681121bc97 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Wed, 16 Dec 2026 12:35:24 +0000
+Date: Fri, 18 Dec 2026 11:05:01 +0000
 Subject: [PATCH 25/51] CRTC: register writes at their I/O cycle, not at the
  start of the OUT
 

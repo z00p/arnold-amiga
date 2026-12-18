@@ -1,6 +1,6 @@
-From 67f4da7726680a16eac30c2e35acf71aa995a0bd Mon Sep 17 00:00:00 2001
+From c7cd7f6df7996cb5771091cf46c9310d42582731 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Wed, 16 Dec 2026 12:35:22 +0000
+Date: Fri, 18 Dec 2026 11:04:58 +0000
 Subject: [PATCH 19/51] Plus: hold the interrupt request while ASIC interrupts
  are pending; stagger DMA INTs
 

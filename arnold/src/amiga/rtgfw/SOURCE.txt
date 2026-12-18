@@ -15,3 +15,7 @@ above. One local difference: in rtgfw.c those two functions sit inside #ifndef N
 NO_RTGMODE build gives 2.1.1's rtgfw.o. Everything else is byte-identical to its source.
 30 Nov 2026 (Arnold 2.2): two comment lines name the author z00p instead of a first name (rtgfw.c
 line 1245, rtgfw.h line 1); comments only, the objects are unchanged.
+17 Dec 2026 (Arnold 2.4): two local changes in rtgfw.c, not yet in rtg-framework. A stuck
+anchor pan goes back above the caller: vt_present raises a pan still below the caller 25 ms
+later (the same code as AmiC64's copy, d955a36). An anchor whose pan was raised that way is
+left out of the phase, as its reading is the caller's present time, not the blank.

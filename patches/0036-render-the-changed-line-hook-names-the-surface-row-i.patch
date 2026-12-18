@@ -1,6 +1,6 @@
-From 234c8313c130eb2ae9c627c33cc6ceb806beff83 Mon Sep 17 00:00:00 2001
+From ae6121d56b6c64fa19bde3d4e78e5738e2319950 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Wed, 16 Dec 2026 12:35:27 +0000
+Date: Fri, 18 Dec 2026 11:05:08 +0000
 Subject: [PATCH 36/51] render: the changed-line hook names the surface row in
  scanline mode
 

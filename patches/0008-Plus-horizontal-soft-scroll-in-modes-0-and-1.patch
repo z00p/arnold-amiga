@@ -1,6 +1,6 @@
-From 0c67e2b48805918df75e16162afe54efec93a87b Mon Sep 17 00:00:00 2001
+From f2e0ea07d835803511a0efe98bb7f2c64a8443bb Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Wed, 16 Dec 2026 12:35:19 +0000
+Date: Fri, 18 Dec 2026 11:04:53 +0000
 Subject: [PATCH 08/51] Plus: horizontal soft scroll in modes 0 and 1
 
 The Plus soft scroll delays the pixel stream by whole pixels of the current

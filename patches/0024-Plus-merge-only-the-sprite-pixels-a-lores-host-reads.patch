@@ -1,6 +1,6 @@
-From 5747e331bff83f280592eb7f1a0875d67dd9c4ab Mon Sep 17 00:00:00 2001
+From 0f7c08cf1010eaf36ea9434a25cf6a7e13286327 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Wed, 16 Dec 2026 12:35:24 +0000
+Date: Fri, 18 Dec 2026 11:05:01 +0000
 Subject: [PATCH 24/51] Plus: merge only the sprite pixels a lores host reads
 
 Two exact speed-ups of the Plus sprite merge for a host that renders every

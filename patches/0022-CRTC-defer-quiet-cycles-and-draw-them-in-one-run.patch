@@ -1,6 +1,6 @@
-From ae9f8509278dd86d1a262d62654943629d1bff3a Mon Sep 17 00:00:00 2001
+From 5b7d80464d17e5a6de5733b983294464a566d729 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Wed, 16 Dec 2026 12:35:23 +0000
+Date: Fri, 18 Dec 2026 11:05:00 +0000
 Subject: [PATCH 22/51] CRTC: defer quiet cycles and draw them in one run
 
 The CRTC was stepped after every Z80 instruction, for 1-6 cycles, and setting
