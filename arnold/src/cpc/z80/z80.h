@@ -407,4 +407,11 @@ void Z80_SetReg(int RegID, int Value);
 
 int	Z80_ExecuteInstruction(void);
 int Z80_ExecuteIM0(void);
+/* Amiga port (24 Dec 2026): a Z80 reset clears I and R too; NO_COLDCHIPS: they stayed */
+#ifndef NO_COLDCHIPS
+#define Z80_RESET_IR() do { R.I = 0; R.R = 0; R.RBit7 = 0; } while (0)
+void Z80_Cold(void);
+#else
+#define Z80_RESET_IR()
+#endif
 #endif

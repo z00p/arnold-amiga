@@ -501,4 +501,10 @@ void	Amstrad_RamExpansion_DeInstall(void);
 BOOL Keyboard_HasBeenScanned();
 void Keyboard_ResetHasBeenScanned();
 
+#ifndef NO_COLDCHIPS
+void	CPC_ColdChips(void);   /* cpc.c, end */
+#define CPC_COLD_CHIPS() CPC_ColdChips()
+#else
+#define CPC_COLD_CHIPS()
+#endif
 #endif

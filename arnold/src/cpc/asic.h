@@ -326,4 +326,20 @@ void	ASIC_GateArray_RethinkMemory(unsigned char **pReadRamPtr, unsigned char **p
 void	ASIC_SetAnalogueInput(int InputID, unsigned char Data);
 unsigned char ASIC_GetAnalogueInput(int InputID);
 
+/* Amiga port (24 Dec 2026): what a reset left of the last game (asic.c, end) */
+#ifndef NO_COLDCHIPS
+void	ASIC_ResetRest(void);
+void	ASIC_Cold(void);
+#define ASIC_RESET_REST() ASIC_ResetRest()
+#else
+#define ASIC_RESET_REST()
+#endif
+/* Amiga port: a cartridge page with no block of its own (asic.c, end) */
+#ifndef NO_CARTGAPS
+unsigned char	*Cartridge_MissingPage(int Page, int CartSizeInBlocks);
+#define CARTRIDGE_MISSING(i, size) Cartridge_MissingPage(i, size)
+#else
+#define CARTRIDGE_MISSING(i, size) CartridgeBlocks[(i) & ((size)-1)]
+#endif
+
 #endif

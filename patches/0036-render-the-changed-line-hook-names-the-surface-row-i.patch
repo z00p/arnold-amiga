@@ -1,7 +1,7 @@
-From ae6121d56b6c64fa19bde3d4e78e5738e2319950 Mon Sep 17 00:00:00 2001
+From 88f0cd2ea5007fea17d8beca25c15ca5e95951df Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:05:08 +0000
-Subject: [PATCH 36/51] render: the changed-line hook names the surface row in
+Date: Thu, 24 Dec 2026 09:59:06 +0000
+Subject: [PATCH 36/55] render: the changed-line hook names the surface row in
  scanline mode
 
 With ScanLines set (RENDERING_ACCURACY_HIGH, a host's hires picture) CPC line i

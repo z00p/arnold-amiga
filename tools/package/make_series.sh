@@ -11,6 +11,7 @@ B13=d9af72a   # main after 1.3: the core of 1.3 (the steps below that once took 
 B14=10d2714   # main after 1.4: the core of 1.4 (the save state step takes this, so 1.5 changes stay out of it)
 B16=efd4be7   # main after 1.6: the black-pen step of 1.5 takes render5.c from here (sonic16 changes stay out of it)
 B18=0c985dc   # main after 1.8: the 1.8 steps take z80.c, arnold.c and cpc.c from here (1.9 changes stay out of them)
+B24=95642fa   # main after 2.4: the core steps up to 1.9 take their files from here (2.5 changes stay out of them)
 cd ${SERIES_TREE:-$R}   # HEAD of this tree is what the series is made from (a release worktree: SERIES_TREE=<its path>)
 TRAILER="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
@@ -410,7 +411,7 @@ output identical (headless checksums of the test set). NO_BLACK0_FIX restores
 the old match (and, as before, drops the entry-0 reservation)."
 
 # sonic16 (3 Nov 2026): black pens back on entry 0 while the border is black
-post HEAD arnold/src/cpc/render5.c
+post $B24 arnold/src/cpc/render5.c
 commit "Paletted renderer: black pens share entry 0 while the border is black" "Entry 0 is shown as the border colour on a host like the Amiga (colour 0
 fills the screen surround), so black pens were kept off it (previous patch).
 That costs an entry: a game using 32 colours needed index 32, and on an Amiga
@@ -501,7 +502,7 @@ NOP count traces the previous Z80 patch was checked with. Normal builds are
 unchanged."
 
 # iotest (9 Nov 2026, 1.9): the I/O test cart against CPCEC
-post HEAD arnold/src/cpc/asic.c
+post $B24 arnold/src/cpc/asic.c
 commit "Plus: writing a new raster interrupt line cancels one already waiting" "A write to the PRI register with a new non-zero line now clears a raster
 interrupt that is pending and not yet taken (the Gate Array's, which Plus mode
 marks as a raster interrupt, or an earlier PRI one), as CPCEC does: its source
@@ -509,7 +510,7 @@ names Eerie Forest as a game that needs it. Found with an I/O test cartridge
 run in both emulators. Of 81 cartridges over 1500 frames, 9 change, all in
 their sound. NO_PRI_CLEAR keeps the interrupt pending as before."
 
-post HEAD arnold/src/cpc/cpc.c
+post $B24 arnold/src/cpc/cpc.c
 commit "I/O timing: PPI accesses at their own I/O cycle" "Only CRTC writes were timed at the cycle of the OUT; every other port was
 handled at the start of the instruction. Reads and writes of the PPI (A11 = 0,
 &F4xx-&F7xx: the VSYNC bit, the keyboard and joystick, the tape and the sound
@@ -520,12 +521,43 @@ cartridges over 1500 frames), no speed cost measured on a PiStorm A1200.
 NO_PPI_IOTIME times only the CRTC writes, as before. IOT_PPI_IN (with
 NO_PPI_IOTIME) times only the reads, for comparison."
 
-post HEAD arnold/src/cpc/z80/z80.c arnold/src/cpc/arnold.c
+post $B24 arnold/src/cpc/z80/z80.c arnold/src/cpc/arnold.c
 commit "Diagnostics: interrupt check before each instruction (IOT_INT_SAMPLE; off by default)" "With -DIOT_INT_SAMPLE the interrupt check moves out of the instruction to
 the main loop (Z80_ExecuteStep), after the hardware has run the instruction's
 NOPs, so an interrupt raised during an instruction is taken at its end. Kept
 as a test switch only: it moves the exit from HALT by one NOP against CPCEC.
 Normal builds are unchanged."
+
+# review of 2.4 (24 Dec 2026, 2.5)
+post HEAD arnold/src/cpc/tzxold.c
+commit "Tape: Direct Recording blocks, damaged and unusual files" "Block 0x15 (Direct Recording) had an empty handler; it now plays. Pulses of
+zero length divided by zero, and pulses over 57344 T-states overflowed; a loop
+longer than 255 blocks never ended; jumps back were read as unsigned; blocks
+and lengths past the end of the file were read. A file with no block to play
+no longer loops for ever. Real tapes load as before, to the byte of RAM.
+NO_TAPESAFE restores the old behaviour."
+
+post HEAD arnold/src/cpc/audioevent.c
+commit "Sound: keep events at the end of a sample; bound the Digiblaster buffer" "A sound event left over at a sample's end could block or lose those after
+it: 3000 frames of Ghosts'n Goblins GX lost 1767. Events now play in order and
+none are lost (NO_EVKEEP). Digiblaster_Update filled every sample since the
+last block, past the end of the buffer when sound was switched on after
+playing without it (NO_DIGIBOUND). The samples in a block stay the host's when
+a state is loaded (NO_STATESAMPLES)."
+
+post HEAD arnold/src/cpc/diskimage/dskwrite.c arnold/src/cpc/diskimage/dskwrite.h
+commit "Disks: DskWrite_SameDisk, is this file the disk in the drive?" "A save state holds its disks and names their files. The name alone does not
+say it is the same disk (many games have a Disk1.dsk), so a host can ask
+before it writes the state's disk over the file: at least half of the file's
+sectors that are not blank must be the same."
+
+post HEAD arnold/src/cpc
+commit "Power ON: nothing left of the last game; cartridges with missing blocks" "ASIC_Reset cleared the soft scroll register but not the renderer's copy, so a
+game started after another one could be drawn up to 15 pixels to the side. The
+ASIC palette, the CRTC's and Gate Array's internal state, the DMA channels and
+the Z80's I and R were left as well. CPC_PowerCycleMemory now clears them
+(NO_COLDCHIPS). A cartridge with 1, 3 or scattered blocks left NULL pages, and
+one with no chunk at all was read past its end (NO_CARTGAPS)."
 
 post HEAD arnold/src/cpc
 commit "Core: remaining changes" "Small changes made after the fixes above."

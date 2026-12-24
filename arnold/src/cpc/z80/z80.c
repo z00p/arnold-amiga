@@ -13854,3 +13854,8 @@ void SS_Z80(SS_IO *io)
 	SS_V(io, Z80_HaltHit);
 }
 #endif
+
+#ifndef NO_COLDCHIPS
+/* Amiga port: power off and on (the reset follows): every register as at start-up */
+void Z80_Cold(void) { memset(&R, 0, sizeof R); Z80_HaltHit = 0; }
+#endif

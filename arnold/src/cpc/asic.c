@@ -650,7 +650,7 @@ void    ASIC_Reset(void)
         
         ASIC_Data.InternalDCSR = 0;
 
-        ASICCRTC_SetSoftScroll(0);
+        ASICCRTC_SetSoftScroll(0); ASIC_RESET_REST();
 
 /* CHECK! */
 /*		ASIC_SetSecondaryRomMapping(0x0a0); */
@@ -867,7 +867,7 @@ int		Cartridge_Insert(const unsigned char *pCartridgeData, const unsigned long C
             {
                 if (CartridgePages[i] == NULL)
                 {
-                    CartridgePages[i] = CartridgeBlocks[i & (CartSizeInBlocks-1)];
+                    CartridgePages[i] = CARTRIDGE_MISSING(i, CartSizeInBlocks);
                 }
             }
 
@@ -2706,5 +2706,59 @@ void SS_Asic(SS_IO *io)
 		ASIC_LineBufOK = 0;
 #endif
 	}
+}
+#endif
+
+#ifndef NO_COLDCHIPS
+/* Amiga port (24 Dec 2026): the rest of ASIC_Reset. The soft scroll register was cleared but the
+ * renderer kept its last value, so a game that never writes it was drawn up to 15 pixels to the right
+ * after one that does (Ghosts'n Goblins GX after Sonic GX); a DMA channel's prescaler and pause went on
+ * into the next game, so its first sound interrupt came late. */
+void	ASIC_ResetRest(void)
+{
+	int i;
+	Render_SetHorizontalPixelScroll(0);
+	ASIC_Data.DMAPauseActive = 0;
+	for (i = 0; i < 3; i++) {
+		ASIC_Data.DMA[i].Prescale = 0;
+		memset(&ASIC_Data.DMAChannel[i], 0, sizeof ASIC_Data.DMAChannel[i]);
+	}
+}
+
+/* power off and on (CPC_PowerCycleMemory; the reset follows): the registers a reset leaves alone */
+void	ASIC_Cold(void)
+{
+	int i;
+	ASIC_Data.Flags = 0;
+	ASIC_Data.SpriteEnableMask = ASIC_Data.SpriteEnableMaskOnLine = 0;
+	for (i = 0; i < 16; i++) {
+		ASIC_Data.Sprites[i].SpriteX.SpriteX_W = 0; ASIC_Data.Sprites[i].SpriteY.SpriteY_W = 0; ASIC_Data.Sprites[i].SpriteMag = 0;
+		memset(&ASIC_Data.SpriteInfo[i], 0, sizeof ASIC_Data.SpriteInfo[i]);
+	}
+	for (i = 0; i < 3; i++) ASIC_Data.DMA[i].Addr.Addr_W = 0;
+	ASIC_Data.ASIC_InterruptVector = 0;
+	ASIC_Data.ASIC_SecondaryScreenAddress.Addr_W = 0;
+	ASIC_Data.ASIC_DCSR2 = 0;
+	CurrentSequencePos = 0; CurrentLine = 0;
+	ASIC_ColMaskValid = 0;
+	/* the palette black: the fill byte of the unused RAM is dark red as a colour, and every game but the
+	 * first started on a red screen until it set its own */
+	if (ASIC_Data.ASIC_Ram) memset(ASIC_Data.ASIC_Ram + 0x02400, 0, 64);
+}
+#endif
+
+#ifndef NO_CARTGAPS
+/* Amiga port (24 Dec 2026): a cartridge page whose block is not in the file. It repeats the block found
+ * with the unused high address bits dropped, as a smaller ROM does; a cartridge without block 0 reads
+ * &FF there. Before, a cartridge of 1 or 3 blocks (or with a gap) left the page NULL: the CPU then read
+ * the Amiga's own low memory. Pages are asked for in rising order, so the lower ones are set. */
+unsigned char	*Cartridge_MissingPage(int Page, int CartSizeInBlocks)
+{
+	static unsigned char *pBlank;
+	int size = CartSizeInBlocks > 0 ? CartSizeInBlocks : 1, bit;
+	if (Page >= size) return CartridgePages[Page & (size - 1)];
+	for (bit = 16; bit; bit >>= 1) if (Page & bit) return CartridgePages[Page & ~bit];
+	if (!pBlank) { pBlank = malloc(16384); if (pBlank) memset(pBlank, 0xff, 16384); }
+	return pBlank;
 }
 #endif

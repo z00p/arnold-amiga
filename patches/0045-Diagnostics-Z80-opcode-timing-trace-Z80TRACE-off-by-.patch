@@ -1,7 +1,7 @@
-From 95bcab60a061b640e6de036622e4d35a67831715 Mon Sep 17 00:00:00 2001
+From 2c076a75376b17d9267c62df253ee2d41a82f81e Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:05:13 +0000
-Subject: [PATCH 45/51] Diagnostics: Z80 opcode-timing trace (Z80TRACE; off by
+Date: Thu, 24 Dec 2026 09:59:09 +0000
+Subject: [PATCH 45/55] Diagnostics: Z80 opcode-timing trace (Z80TRACE; off by
  default)
 
 With -DZ80TRACE (the headless host's audit build) the core calls Z80Trace

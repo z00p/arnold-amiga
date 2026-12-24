@@ -1,16 +1,16 @@
-Arnold for Amiga 2.4 - patch set and Amiga build
+Arnold for Amiga 2.5 - patch set and Amiga build
 ================================================
-17 December 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
+24 December 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
 
 This package holds the changes made to Arnold while porting it to 68k AmigaOS 3.x (AGA),
 as patches against the upstream source, plus a ready-to-run Amiga build.
 
-  patches/   51 patches (git format-patch) against rofl0r's GitHub mirror of Arnold,
+  patches/   55 patches (git format-patch) against rofl0r's GitHub mirror of Arnold,
              https://github.com/rofl0r/arnold, master at e5dce08
              ("fix prototype of LoadFile()", 4 Sep 2026)
   amiga/     the Amiga build: drawer Arnold with the program, icons, presets, the Plus
              system cartridge and a user README
-  source/    the complete source of this build (the upstream tree with all 51 patches
+  source/    the complete source of this build (the upstream tree with all 55 patches
              applied), for the GPL
 
 
@@ -20,9 +20,9 @@ Applying the patches
   git checkout e5dce08
   git am /path/to/patches/*.patch
 
-Each patch stands on its own and builds. Patches 1-48 touch only the core (src/cpc;
-38 also adds savestate.o to src/objects.mak); 49 adds the RTG display framework
-(src/amiga/rtgfw, MIT licence), 50 adds src/amiga and 51 adds src/headless. The core changes are all marked "Amiga port"
+Each patch stands on its own and builds. Patches 1-52 touch only the core (src/cpc;
+38 also adds savestate.o to src/objects.mak); 53 adds the RTG display framework
+(src/amiga/rtgfw, MIT licence), 54 adds src/amiga and 55 adds src/headless. The core changes are all marked "Amiga port"
 in comments, and every behaviour change can be switched off with a define (below).
 
 
@@ -249,6 +249,32 @@ Monitor and tape:
        (the VSYNC bit, keyboard and joystick, tape, the sound chip) now are too: a
        game polling the VSYNC bit saw it 4 NOPs late before.
 
+2.5 (fixes from a review of the whole code):
+
+ 0049  Tape: Direct Recording blocks, damaged and unusual files      NO_TAPESAFE
+       Block 0x15 had an empty handler. Zero-length pulses divided by zero, pulses over
+       57344 T-states overflowed, a loop past 255 blocks never ended, jumps back were
+       read as unsigned, and blocks past the end of the file were read.
+ 0050  Sound: keep events at the end of a sample; bound the Digiblaster buffer
+                                          NO_EVKEEP, NO_DIGIBOUND, NO_STATESAMPLES
+       A sound event left over at a sample's end could block or lose those after it
+       (1767 in 3000 frames of Ghosts'n Goblins GX). Sound switched on after playing
+       without it wrote past the end of the sample buffer.
+ 0051  Disks: DskWrite_SameDisk, is this file the disk in the drive?
+       For the host: a save state names its disks' files, and many games have a Disk1.dsk.
+ 0052  Power ON: nothing left of the last game; cartridges with missing blocks
+                                                       NO_COLDCHIPS, NO_CARTGAPS
+       The renderer's soft scroll, the ASIC palette, CRTC, Gate Array, DMA and Z80 I/R
+       kept values from the game before. A cartridge with 1, 3 or scattered blocks left
+       NULL pages.
+
+The new host code is in 0054 (0050 in 2.4): an exact save state given at start loads once the
+screen is open (NO_STARTSTATE); a state's disk goes to its file only when that file is the
+same disk (NO_SAMEDISK); a disk that couldn't be written is tried again each time
+(NO_WBRETRY); settings files are written to a temporary file first (NO_SAFEFILES); and
+libnix's own Ctrl-C exit is off (NO_CHKABORT). The numbers 0049-0051 in the 2.4 and older
+notes below are 0053-0055 now.
+
 2.4 (Amiga host only): the core patches are 2.3's. 0049 (rtgfw) has one fix, ported from
 AmiC64's copy of rtgfw: with the anchor pan below the caller's priority (RTG + AHI, or no
 sound), a caller late every frame never let the pan run, and the picture froze while the
@@ -325,6 +351,13 @@ How it was tested
   VSYNC probes now match exactly. Over 1500 frames, patch 46 changes 9 of 81 cartridges
   (all in their sound) and patch 47 moves the timing of 62; both checked in play on
   an A1200. With NO_PRI_CLEAR and NO_PPI_IOTIME the build matches 1.8 on all 81.
+- 2.5: with NO_STARTSTATE, NO_STATESAMPLES, NO_DIGIBOUND, NO_COLDCHIPS, NO_CARTGAPS,
+  NO_EVKEEP, NO_TAPESAFE, NO_SAMEDISK, NO_SAFEFILES, NO_WBRETRY and NO_CHKABORT the
+  program is 2.4's byte for byte but the version strings. Fixes on, 19 cartridges over
+  700, 1500 and 3000 frames draw the same pictures as 2.4; the sound differs in the six
+  that lost sound events. Four real tapes load to the same RAM, and one turned into a
+  single Direct Recording block loads its game. Damaged tapes and cartridges are clean
+  under AddressSanitizer.
 - 2.4 (patches 49-50 only): the fix has no switch. The release programs rebuild byte for
   byte from this source with their own build date and time. Patches 1-48 and 51 are
   2.3's. On an A1200 (PiStorm32, 1080p, Sonic GX, 90 s runs) 2.3 and 2.4 give the same
@@ -363,8 +396,8 @@ Amiga build
 See amiga/Arnold/README.txt. In short: CPC 6128 Plus / GX4000 cartridges (.cpr), disks
 (.dsk, with the system cartridge's BASIC and AMSDOS) and snapshots (.sna). It needs a
 68040 or better (PiStorm/Emu68 or a 68040/68060 card) and AGA or an RTG card, with sound
-through Paula or AHI. Help opens the menu. New in 2.4: on the RTG screen with AHI or no
-sound, the picture no longer freezes while another program keeps the CPU busy. 2.3
+through Paula or AHI. Help opens the menu. New in 2.5: fixes for
+save states, disk changes and settings that could be lost, tapes and sound. 2.3
 brought: Auto-start disks (Power ON with a
 disk in drive A types RUN" or |CPM); file requesters that list only their own kind of
 file, with a Pattern field, opening first in the carts, disks and tapes drawers; Joy

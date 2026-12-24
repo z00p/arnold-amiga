@@ -1,7 +1,7 @@
-From 2e74aece8ee9006190e266fb644c647a68d9622f Mon Sep 17 00:00:00 2001
+From 5d02dd048f86fc8f42b78129bdf30298dfd4c7fe Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:04:55 +0000
-Subject: [PATCH 13/51] Z80: overflow flag on SUB, SBC, CP and SBC HL
+Date: Thu, 24 Dec 2026 09:58:57 +0000
+Subject: [PATCH 13/55] Z80: overflow flag on SUB, SBC, CP and SBC HL
 
 For A - r the overflow flag must be (A^r)&(A^result)&0x80; the core used
 (r^A)&(r^result), the exact opposite whenever the operands' signs differ, so V

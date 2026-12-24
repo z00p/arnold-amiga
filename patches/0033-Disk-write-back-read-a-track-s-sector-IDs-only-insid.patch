@@ -1,7 +1,7 @@
-From 200e943094ca78f37a7915f48459b6469f8fe6cd Mon Sep 17 00:00:00 2001
+From 5f3dd094a538960c6ef9058d6ac80f30e148f942 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:05:06 +0000
-Subject: [PATCH 33/51] Disk write-back: read a track's sector IDs only inside
+Date: Thu, 24 Dec 2026 09:59:05 +0000
+Subject: [PATCH 33/55] Disk write-back: read a track's sector IDs only inside
  its block
 
 An extended track may claim 30-61 sectors in a 256-byte track block (the loader

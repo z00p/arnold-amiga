@@ -1755,7 +1755,7 @@ void CPC_PowerCycleMemory(void)
 	unsigned char *a = ASIC_GetRamPtr();
 	if (Z80MemoryBase) memset(Z80MemoryBase, 0, 64 * 1024);
 	if (Amstrad_ExtraRam && Amstrad_ExtraRamSize) memset(Amstrad_ExtraRam, 0, Amstrad_ExtraRamSize);
-	if (a) memset(a, 0x0b0, 16384);   /* ASIC_UNUSED_RAM_DATA, as at start-up */
+	if (a) memset(a, 0x0b0, 16384); CPC_COLD_CHIPS();   /* ASIC_UNUSED_RAM_DATA, as at start-up */
 }
 
 /* free ram pages allocated */
@@ -3324,5 +3324,19 @@ void SS_Cpc(SS_IO *io)
 		pUpperRom = ExpansionROMTable[RomSelection & 0x0ff];
 		CPC_EnableASICRamWrites(wr != 0);
 	}
+}
+#endif
+
+#ifndef NO_COLDCHIPS
+/* Amiga port (24 Dec 2026): Power ON is a power cycle for the chips as well as for the memory: what the
+ * reset does not touch started the next game with the last one's values. The disc drives keep their head
+ * position, as real ones do. */
+void CPC_ColdChips(void)
+{
+	extern void CRTC_Cold(void), GateArray_Cold(void);
+	Z80_Cold(); CRTC_Cold(); GateArray_Cold(); ASIC_Cold();
+	SelectedKeyboardLine = 0; KeyboardScanned = 0;
+	memset(&ppi8255, 0, sizeof ppi8255);
+	PPI_PreviousPortC = 0; PPI_CurrentPortC = 0; PPI_PortBInputData = 0;
 }
 #endif

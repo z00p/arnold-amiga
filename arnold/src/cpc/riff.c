@@ -110,6 +110,10 @@ BOOL	Riff_CheckChunkSizesAreValid(unsigned char *pRiffFile, unsigned int RiffFil
 
 	/* calc current offset in file */
 	OffsetInFile = (unsigned char *)pCurrentChunk - (unsigned char *)pRiffFile;
+#ifndef NO_CARTGAPS
+	/* Amiga port (24 Dec 2026): not one whole chunk header in the file: no cartridge */
+	if (OffsetInFile + sizeof(RIFF_CHUNK) > RiffFileSize) return FALSE;
+#endif
 
 	do
 	{
@@ -128,7 +132,11 @@ BOOL	Riff_CheckChunkSizesAreValid(unsigned char *pRiffFile, unsigned int RiffFil
 		/* calc current offset in file */
 		OffsetInFile = (unsigned char *)pCurrentChunk - (unsigned char *)pRiffFile;
 	}
+#ifndef NO_CARTGAPS
+	while (OffsetInFile + sizeof(RIFF_CHUNK) <= RiffFileSize);   /* a few odd bytes at the end are no chunk */
+#else
 	while (OffsetInFile<RiffFileSize);
+#endif
 
 	return TRUE;
 }

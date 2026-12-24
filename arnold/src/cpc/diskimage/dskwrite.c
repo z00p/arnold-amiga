@@ -390,3 +390,42 @@ int DskWrite_Flush(int drive, const char *name, unsigned char **pimg, unsigned l
 	sprintf(msg, "written, %lu bytes: %s%s", outlen, why, bak ? " (original kept as .bak)" : "");
 	return 1;
 }
+
+#ifndef NO_SAMEDISK
+static int blank_sector(const unsigned char *p, long n)
+{
+	long i;
+	for (i = 1; i < n; i++) if (p[i] != p[0]) return 0;
+	return 1;
+}
+
+int DskWrite_SameDisk(int drive, const unsigned char *orig, unsigned long origlen)
+{
+	static WB_IMAGE im;     /* as in DskWrite_Build */
+	DISKIMAGE_UNIT *u;
+	EXTDSK_INTERNAL *x;
+	int a, b, j, k;
+	long used = 0, same = 0;
+	if (!orig || !parse_image(orig, origlen, &im)) return 0;
+	if (!DiskImage_GetUnitPointer(drive, &u) || !(u->Flags & DISKIMAGE_DISK_INSERTED)) return 0;
+	x = (EXTDSK_INTERNAL *)u->pDiskImage;
+	for (a = 0; a < WB_TRACKS; a++)
+		for (b = 0; b < 2; b++) {
+			const WB_TRACK *t = &im.t[a][b];
+			EXTDSK_INTERNAL_TRACK *c = core_track(x, a, b);
+			if (t->off < 0) continue;
+			for (j = 0; j < t->spt; j++) {
+				const unsigned char *id = orig + t->off + 0x18 + 8 * j, *p = orig + t->dataoff[j];
+				long n = t->stored[j];
+				if (n <= 0 || blank_sector(p, n)) continue;
+				used++;
+				for (k = 0; c && k < c->NoOfSectors; k++)
+					if (c->SectorIDs[k].R == id[2] && c->SectorIDs[k].N == id[3] && c->pSectorData[k]) {
+						long sz = sec_size(id[3]);
+						if (!memcmp(p, c->pSectorData[k], n < sz ? n : sz)) { same++; break; }
+					}
+			}
+		}
+	return used ? same * 2 >= used : 1;   /* an empty disk: nothing to lose */
+}
+#endif

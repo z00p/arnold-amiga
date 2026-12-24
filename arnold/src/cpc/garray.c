@@ -717,3 +717,8 @@ void SS_GateArray(SS_IO *io)
 	SS_V(io, GateArray_State.PenIndex);
 }
 #endif
+
+#ifndef NO_COLDCHIPS
+/* Amiga port: power off and on (the reset follows) */
+void	GateArray_Cold(void) { memset(&GateArray_State, 0, sizeof GateArray_State); }
+#endif

@@ -1,7 +1,7 @@
-From c2b827e62492123677dcc259cc52876bf7bf259c Mon Sep 17 00:00:00 2001
+From 58250c6fc27db9afa4daaa5c028ecae59d9f088b Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:04:59 +0000
-Subject: [PATCH 21/51] Plus: table-driven horizontal soft scroll
+Date: Thu, 24 Dec 2026 09:59:00 +0000
+Subject: [PATCH 21/55] Plus: table-driven horizontal soft scroll
 
 The per-pixel shift in Render_ScrollGraphicsData moves each input bit to a
 fixed place, so its result is the OR of what each input byte gives alone.

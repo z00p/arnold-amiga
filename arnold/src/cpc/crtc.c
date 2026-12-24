@@ -5032,3 +5032,30 @@ void SS_Crtc(SS_IO *io)
 	}
 }
 #endif
+
+#ifndef NO_COLDCHIPS
+/* Amiga port (24 Dec 2026): power off and on (CPC_PowerCycleMemory; CRTC_Reset follows). CRTC_Reset leaves
+ * many counters and flags of the last game. Kept: the CRTC type with its tables and masks, the hardware
+ * and the render mode, which are the set-up and not the machine's state. */
+void	CRTC_Cold(void)
+{
+	CRTC_INTERNAL_STATE *s = &CRTC_InternalState;
+	CRTC_InvalidateRun();
+	s->CRTC_Flags = 0; s->CRTC_HalfHtotFlags = 0; s->CRTC_FlagsAtLastHsync = 0; s->CRTC_FlagsAtLastHtot = 0;
+	s->HCount = 0; s->HStart = 0; s->HEnd = 0; s->HorizontalSyncWidth = 0; s->HorizontalSyncCount = 0;
+	s->RasterCounter = 0; s->LineCounter = 0; s->VerticalSyncWidth = 0; s->VerticalSyncCount = 0;
+	s->InterlaceAndVideoMode = 0; s->Frame = 0; s->VertAdjustCount = 0; s->HDelayReg8 = 0;
+	s->CRTC_Reg = 0; s->HDispAdd = 0; s->RasterMA = 0; s->MA = 0; s->MALine = 0; s->MAStore = 0;
+	memset(&s->Monitor_State, 0, sizeof s->Monitor_State);
+	memset(&s->GA_State, 0, sizeof s->GA_State);
+	s->GraphicsLong = 0; memset(s->Pixels, 0, sizeof s->Pixels);
+	memset(CRTCRegisters, 0, sizeof CRTCRegisters); memset(CRTCRegistersBackup, 0, sizeof CRTCRegistersBackup);
+	UM6845R_StatusRegister = 0; CRTC_LightPenMA = 0; ASIC_RasterMA = 0;
+	ASICCRTC_SoftScroll = 0; ASICCRTC_VerticalSoftScroll = 0; ASICCRTC_Line = 0; ASICCRTC_RasterLine = 0;
+	ASICCRTC_MALine = 0; ASIC_RasterLineMatch = 0; ASICCRTC_BlackDisplay = 0; ASIC_DoScreenSplit = 0;
+	ASIC_DoScreenSplitDelayed = 0; PreviousHsyncFlags = 0;
+#ifndef NO_HFLYWHEEL
+	HFlyP = 64 * 16; HFlyU = 0; HFlyCells = 0;
+#endif
+}
+#endif

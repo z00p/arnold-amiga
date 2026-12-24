@@ -1,7 +1,7 @@
-From fe39241ed2e2acc68932110c87bdc81ffec65c2a Mon Sep 17 00:00:00 2001
+From b8fa6b2b2377bec60295fd9517d3d6d481cfd511 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:05:03 +0000
-Subject: [PATCH 27/51] Plus: ASIC register writes at their write cycle, DMA at
+Date: Thu, 24 Dec 2026 09:59:02 +0000
+Subject: [PATCH 27/55] Plus: ASIC register writes at their write cycle, DMA at
  HSYNC start
 
 Memory-mapped ASIC writes (&6000-&7FFF and sprite pixels &4000-&4FFF) now

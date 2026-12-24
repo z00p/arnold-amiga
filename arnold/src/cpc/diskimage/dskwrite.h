@@ -30,4 +30,8 @@ int  Host_SameFile(const char *a, const char *b);
  * asked for (names cut to 30 characters); 1 if fine or if it does not exist */
 int  Host_NameKept(const char *name);
 
+/* 1 if the drive's disk (put in by a save state) is the disk of the file orig, perhaps with other
+ * contents by now: at least half of the sectors that hold something in the file are the same. 0: another disk. */
+int  DskWrite_SameDisk(int drive, const unsigned char *orig, unsigned long origlen);
+
 #endif

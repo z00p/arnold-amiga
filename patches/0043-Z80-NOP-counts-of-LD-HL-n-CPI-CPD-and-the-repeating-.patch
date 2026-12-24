@@ -1,7 +1,7 @@
-From 907c3bbab79a0270f8680fc1cdcff29b742183aa Mon Sep 17 00:00:00 2001
+From 75c27830ab38f958a0029a079505fb8f72b10fd2 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:05:12 +0000
-Subject: [PATCH 43/51] Z80: NOP counts of LD (HL),n, CPI/CPD and the repeating
+Date: Thu, 24 Dec 2026 09:59:09 +0000
+Subject: [PATCH 43/55] Z80: NOP counts of LD (HL),n, CPI/CPD and the repeating
  block instructions
 
 An audit ran every opcode once (conditionals both ways, block instructions

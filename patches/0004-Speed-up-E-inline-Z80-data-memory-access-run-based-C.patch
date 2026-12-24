@@ -1,7 +1,7 @@
-From 7e5d76e5f14d293e72a97adeca7338ff79cb13bb Mon Sep 17 00:00:00 2001
+From 5e9ac1f78d4c662f7cfce560679cb813550690e9 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:04:52 +0000
-Subject: [PATCH 04/51] Speed-up E: inline Z80 data memory access, run-based
+Date: Thu, 24 Dec 2026 09:58:54 +0000
+Subject: [PATCH 04/55] Speed-up E: inline Z80 data memory access, run-based
  CRTC stepping
 
 The CRTC is stepped in runs up to its next event instead of one character at

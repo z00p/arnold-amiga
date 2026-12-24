@@ -1,7 +1,7 @@
-From f2e0ea07d835803511a0efe98bb7f2c64a8443bb Mon Sep 17 00:00:00 2001
+From e0ca30682bef95644015eb79e482ead32b5e346a Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:04:53 +0000
-Subject: [PATCH 08/51] Plus: horizontal soft scroll in modes 0 and 1
+Date: Thu, 24 Dec 2026 09:58:55 +0000
+Subject: [PATCH 08/55] Plus: horizontal soft scroll in modes 0 and 1
 
 The Plus soft scroll delays the pixel stream by whole pixels of the current
 mode. The paletted renderer shifted the two graphics bytes as plain bits,

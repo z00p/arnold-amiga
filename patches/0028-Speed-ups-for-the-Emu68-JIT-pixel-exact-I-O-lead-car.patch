@@ -1,7 +1,7 @@
-From b7903d7455686d044f2c8debd733213edbda3276 Mon Sep 17 00:00:00 2001
+From 85b2be3d1686c1d32192ff9f73b63bdbbc91ca8c Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:05:03 +0000
-Subject: [PATCH 28/51] Speed-ups for the Emu68 JIT (pixel-exact); I/O lead
+Date: Thu, 24 Dec 2026 09:59:03 +0000
+Subject: [PATCH 28/55] Speed-ups for the Emu68 JIT (pixel-exact); I/O lead
  carried over
 
 Emu68 (PiStorm) guesses every branch at translation time (forward = not

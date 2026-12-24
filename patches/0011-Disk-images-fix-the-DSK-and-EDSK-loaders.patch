@@ -1,7 +1,7 @@
-From f84f61b66c4dc59b5a952f9e823ddec660edf36d Mon Sep 17 00:00:00 2001
+From 75db2e2d17276b6aefe31c6f0528cfa6b2974220 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:04:55 +0000
-Subject: [PATCH 11/51] Disk images: fix the DSK and EDSK loaders
+Date: Thu, 24 Dec 2026 09:58:57 +0000
+Subject: [PATCH 11/55] Disk images: fix the DSK and EDSK loaders
 
 EDSK: the loader stepped and copied each sector by the larger of its stored
 length and its ID's size (N), so a short sector, such as the common N=6

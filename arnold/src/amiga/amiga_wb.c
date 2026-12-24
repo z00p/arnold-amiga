@@ -499,3 +499,9 @@ int Sys_ParseTone(const char *v)
 	if (i < 0 && v[0] >= '0' && v[0] <= '2' && !v[1]) i = v[0] - '0';
 	return i;
 }
+
+#ifndef NO_CHKABORT
+/* Amiga port (24 Dec 2026): libnix's read and write look for Ctrl-C and leave the program from there:
+ * no clean-up, so the sound interrupt stayed behind in freed memory. Arnold is left by Help and Exit. */
+void __chkabort(void) {}
+#endif

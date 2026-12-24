@@ -1,0 +1,131 @@
+From d564cd0f1545051317b5330fb7f09c63b5dc3ab3 Mon Sep 17 00:00:00 2001
+From: z00p <4281321+z00p@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 09:59:11 +0000
+Subject: [PATCH 50/55] Sound: keep events at the end of a sample; bound the
+ Digiblaster buffer
+
+A sound event left over at a sample's end could block or lose those after
+it: 3000 frames of Ghosts'n Goblins GX lost 1767. Events now play in order and
+none are lost (NO_EVKEEP). Digiblaster_Update filled every sample since the
+last block, past the end of the buffer when sound was switched on after
+playing without it (NO_DIGIBOUND). The samples in a block stay the host's when
+a state is loaded (NO_STATESAMPLES).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/cpc/audioevent.c | 49 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 49 insertions(+)
+
+diff --git a/src/cpc/audioevent.c b/src/cpc/audioevent.c
+index 9bc8fad..3469666 100644
+--- a/src/cpc/audioevent.c
++++ b/src/cpc/audioevent.c
+@@ -803,18 +803,37 @@ int     AudioEvent_TraverseAudioEventsAndBuildSampleData(int CPCNopCount, int No
+ 				/* compare current NopCount to NopCount of next event */
+ 				/* if it is equal or greater, then we must perform this
+ 				event */
++#ifndef NO_EVKEEP
++/* an event's place in 16.16 NOPs: one from before the block at its start, one too far for 16.16 never */
++#define EVENT_AT(o) ((o) < 0 ? 0 : (o) > 32767 ? 0x7fffffff : (o) << 16)
++				if (EventCount > 0)
++#else
+ 				if (NopOffset!=-1)
++#endif
+ 				{
+ 					int NopCountBefore = NopCount.FixedPoint.L;
+ 					int NopCountAfter = NopCount.FixedPoint.L + NopsPerSampleScaled.FixedPoint.L;
++#ifndef NO_EVKEEP
++					/* Amiga port (24 Dec 2026): every event is played. A block's samples cover about 19964
++					 * of its 19968 NOPs, so events in the last few were thrown away; one at the very start,
++					 * before the first sample's carried fraction, was never "reached" and held up all the
++					 * others of its block. An event before this sample now plays at its start, and what is
++					 * left after the last sample is applied there (below). */
++					if (NopCountAfter > EVENT_AT(NopOffset))
++#else
+ 					if ((NopCountBefore<=(NopOffset<<16)) &&
+ 						(NopCountAfter>(NopOffset<<16)))
++#endif
+ 					{
+ 						do
+ 						{
+ #ifndef NO_SNDAA
+ 							{
++#ifndef NO_EVKEEP
++								unsigned long Fe = EVENT_AT(NopOffset) <= NopCountBefore ? 0 : (((unsigned long)((NopOffset<<16) - NopCountBefore) >> 8) * SpanRecip) >> 12;
++#else
+ 								unsigned long Fe = (((unsigned long)((NopOffset<<16) - NopCountBefore) >> 8) * SpanRecip) >> 12;
++#endif
+ 								if (Fe > 0x0ffff) Fe = 0x0ffff;
+ 								if (Fe > SpanPos)
+ 								{
+@@ -873,8 +892,12 @@ int     AudioEvent_TraverseAudioEventsAndBuildSampleData(int CPCNopCount, int No
+     
+ 							}
+ 						}
++#ifndef NO_EVKEEP
++						while (EventCount > 0 && NopCountAfter > EVENT_AT(NopOffset));
++#else
+ 						while ((NopCountBefore<=(NopOffset<<16)) && 
+ 								(NopCountAfter>(NopOffset<<16)) && (NopOffset!=-1));
++#endif
+ 					}
+ 				}
+ 			
+@@ -900,6 +923,11 @@ int     AudioEvent_TraverseAudioEventsAndBuildSampleData(int CPCNopCount, int No
+             
+ 				NopCount.FixedPoint.L += NopsPerSampleScaled.FixedPoint.L;    
+ 			}
++#ifndef NO_EVKEEP
++			for (; EventCount > 0; EventCount--, pCurrentEvent++)
++				if (pCurrentEvent->Type == AUDIO_EVENT_PSG)
++					PSG_UpdateState(pCurrentEvent->AudioEvent.PSG_Event.PSG_Register, pCurrentEvent->AudioEvent.PSG_Event.PSG_RegisterData);
++#endif
+ 		}
+ 
+ }
+@@ -990,6 +1018,9 @@ void	Digiblaster_Reset(void)
+ void	Digiblaster_Init(void)
+ {
+ 	pDigiblaster_Data = Digiblaster_Buffer;
++#ifndef NO_DIGIBOUND
++	Digiblaster_CPCNopCountOfLastWrite = CPC_GetNopCount();   /* the sound starts now (see Digiblaster_Update) */
++#endif
+ 
+ 	Digiblaster_NumberOfSamplesPerNop = (SampleRate<<16)/NOPS_PER_SECOND;
+ }
+@@ -1013,6 +1044,15 @@ static INLINE void	Digiblaster_Update(unsigned char Digiblaster_Data)
+ 
+ 		/* number of complete samples passed since last write */
+ 		NumberOfSamplesToFill = (NumberOfSamplesPassed>>16);
++#ifndef NO_DIGIBOUND
++		/* Amiga port (24 Dec 2026): never past the buffer. The time since the last write grows while the
++		 * sound is off, so switching it on (or loading a state saved without sound) filled up to 64 KB
++		 * from the start of this one-block buffer, over whatever memory followed. */
++		{
++			unsigned long Room = Digiblaster_Buffer ? (unsigned long)(Digiblaster_Buffer + AudioBufSize - pDigiblaster_Data) : 0;
++			if (NumberOfSamplesToFill > Room) NumberOfSamplesToFill = Room;
++		}
++#endif
+ 
+ 		CurrentFraction = NumberOfSamplesPassed & 0x0ffff;
+ 
+@@ -1164,7 +1204,16 @@ void SS_Audio(SS_IO *io)
+ 	SS_V(io, NopCount.FixedPoint.L); SS_V(io, EventBufferNopCount); SS_V(io, AudioEvent_PreviousFraction);
+ 	SS_V(io, Digiblaster_PreviousData); SS_V(io, Digiblaster_CPCNopCountOfLastWrite); SS_V(io, Digiblaster_PreviousFraction);
+ 	SS_V(io, Digiblaster_Volume); SS_V(io, Tape_Volume); SS_V(io, Vol); SS_V(io, DAC_AudioActive);
++#ifndef NO_STATESAMPLES
++	{	/* next25: the samples in a block are the host's as well (its rate). The saved count was used for the
++		 * first block after a load: 0 (saved with the sound never opened) left the block as it was, and a
++		 * count above this host's would run past pMixedSampleData. Still in the file: same format. */
++		int samples = SamplesToGenerate;
++		SS_V(io, samples);
++	}
++#else
+ 	SS_V(io, SamplesToGenerate);   /* NO_SNDLUT_FIX: still 0 for the first block after start-up */
++#endif
+ 	dig = SS_Long(io, dig);
+ 	if (dig > 0 && !io->err) {
+ 		if (!Digiblaster_Buffer || dig > AudioBufSize) SS_Fail(io, "The state's Digiblaster data does not fit");
+-- 
+2.50.0.windows.2
+

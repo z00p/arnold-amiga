@@ -1,7 +1,7 @@
-From 0f7c08cf1010eaf36ea9434a25cf6a7e13286327 Mon Sep 17 00:00:00 2001
+From 03457a3cdb6e5b0f35520f054c9ea30a8b60c132 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:05:01 +0000
-Subject: [PATCH 24/51] Plus: merge only the sprite pixels a lores host reads
+Date: Thu, 24 Dec 2026 09:59:01 +0000
+Subject: [PATCH 24/55] Plus: merge only the sprite pixels a lores host reads
 
 Two exact speed-ups of the Plus sprite merge for a host that renders every
 other pixel (PIXEL_STEP 2, e.g. an Amiga lores screen). (1) Only the 8 even

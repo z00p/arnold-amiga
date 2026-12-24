@@ -1,7 +1,7 @@
-From d568fe2343a6c8bb303f66558886eebd71f60ce1 Mon Sep 17 00:00:00 2001
+From 0375c0b0b3983b86bd7e8929dc6bc6cfecf8cb2c Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 18 Dec 2026 11:04:55 +0000
-Subject: [PATCH 12/51] Paletted renderer: draw the border in the border pen's
+Date: Thu, 24 Dec 2026 09:58:57 +0000
+Subject: [PATCH 12/55] Paletted renderer: draw the border in the border pen's
  colour
 
 Render_Paletted_PutBorder (and its inlined copies) took the border colour from

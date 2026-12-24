@@ -197,7 +197,7 @@ void    Z80_Reset(void)
       R.SP.W=0x0ffff;
       R.AF.W=0x0ffff;
       R.PC.L = 0;
-      R.IM=0;
+      R.IM=0; Z80_RESET_IR();
         R.IFF1=0;
         R.IFF2=0;
         R.Flags &=~

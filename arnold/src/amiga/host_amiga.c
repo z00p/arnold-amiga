@@ -790,9 +790,52 @@ static void prefs_load(void)
 #endif
 }
 
+#ifndef NO_SAFEFILES
+/* Amiga port (24 Dec 2026): a settings file is written beside the old one and takes its place only when
+ * it is all there; a full disk used to leave it empty. The temp name is short, so it stays itself on a
+ * volume that cuts names to 30 characters; there "<long game name>.prefs" can be the game's own file
+ * (Host_NameKept, amiga_wb.c), which must not be written over. */
+#define TMP_NAME "Arnold.tmp"
+static void beside(const char *name, char *out)   /* TMP_NAME in name's drawer; out: SYS_PATH + 40 */
+{
+	const char *p, *f = name;
+	for (p = name; *p; p++) if (*p == '/' || *p == ':') f = p + 1;
+	sprintf(out, "%.*s%s", (int)(f - name), name, TMP_NAME);
+}
+static int swap_in(const char *tmp, const char *name)   /* the finished tmp becomes name */
+{
+	FILE *f = fopen(name, "rb");
+	if (f) {
+		fclose(f);
+		if (!Host_FileWritable(name)) { remove(tmp); return 0; }   /* protected: stays as it is */
+		remove(name);
+	}
+	return rename(tmp, name) == 0;
+}
+static FILE *settings_open(const char *name, char *tmp)
+{
+	if (!Host_NameKept(name)) return NULL;
+	beside(name, tmp);
+	return fopen(tmp, "w");
+}
+static int settings_close(FILE *f, const char *tmp, const char *name)
+{
+	int ok = !ferror(f);
+	if (fclose(f)) ok = 0;
+	if (ok) return swap_in(tmp, name);
+	remove(tmp);
+	return 0;
+}
+#endif
+
 static void prefs_save(void)
 {
+#ifndef NO_SAFEFILES
+	char tmp[SYS_PATH + 40];
+	FILE *f = settings_open(menu.prefs, tmp);
+#else
 	FILE *f = fopen(menu.prefs, "w");
+#endif
 	char msg[SYS_PATH + 32];
 	if (!f) { sprintf(msg, "Can't write prefs\n%s", menu.prefs); Sys_MenuError(msg); return; }
 	fprintf(f, "; Arnold prefs\nsound=%d\nhires=%d\nskip=%d\nrefresh=%d\njoykeys=%d\npad=%d\nspeed=%s\nvideo=%s\nmodel=%s\ncart=%s\ndiska=%s\ndiskb=%s\n",
@@ -840,7 +883,11 @@ static void prefs_save(void)
 	if (Sys_MediaDir[1][0]) fprintf(f, "diskdir=%s\n", Sys_MediaDir[1]);
 	if (Sys_MediaDir[2][0]) fprintf(f, "tapedir=%s\n", Sys_MediaDir[2]);
 #endif
+#ifndef NO_SAFEFILES
+	if (!settings_close(f, tmp, menu.prefs)) { sprintf(msg, "Can't write prefs (disk full?)\n%s", menu.prefs); Sys_MenuError(msg); }
+#else
 	fclose(f);
+#endif
 }
 
 /* Per-game settings: <cartridge>.prefs beside the file (sound, hires, joy keys,
@@ -912,7 +959,14 @@ static void game_prefs_save(void)
 	char name[SYS_PATH + 8], msg[SYS_PATH + 40];
 	FILE *f;
 	game_prefs_name(name);
+#ifndef NO_SAFEFILES
+	{
+	char tmp[SYS_PATH + 40];
+	if (!Host_NameKept(name)) { sprintf(msg, "The name is too long for this disk\n%s", name); Sys_MenuError(msg); return; }
+	f = settings_open(name, tmp);
+#else
 	f = fopen(name, "w");
+#endif
 	if (!f) { sprintf(msg, "Can't write game settings\n%s", name); Sys_MenuError(msg); return; }
 	fprintf(f, "; Arnold game settings\nsound=%d\nhires=%d\njoykeys=%d\ntall=%d\nwide=%d\n", menu.sound, menu.hires, joykeys, menu.tall, menu.wide);
 	if (menu.rtg != global_rtg) fprintf(f, "rtg=%d\n", menu.rtg);
@@ -925,7 +979,12 @@ static void game_prefs_save(void)
 	if (menu.autodisk != global_autodisk) fprintf(f, "autodisk=%d\n", menu.autodisk);
 #endif
 	if (menu.scan != global_scan) fprintf(f, "scanlines=%s\n", Sys_ScanWords[menu.scan > 0 && menu.scan < SYS_SCANS ? menu.scan : 0]);
+#ifndef NO_SAFEFILES
+	if (!settings_close(f, tmp, name)) { sprintf(msg, "Can't write game settings (disk full?)\n%s", name); Sys_MenuError(msg); return; }
+	}
+#else
 	fclose(f);
+#endif
 	menu.game_prefs = 1;
 }
 
@@ -933,6 +992,9 @@ static void game_prefs_forget(void)
 {
 	char name[SYS_PATH + 8];
 	game_prefs_name(name);
+#ifndef NO_SAFEFILES
+	if (Host_NameKept(name))   /* else it is another file: the game itself, on a volume that cuts names */
+#endif
 	remove(name);
 	menu.game_prefs = 0;
 	menu.sound = global_sound; menu.hires = global_hires; joykeys = global_joykeys; menu.tall = global_tall; menu.wide = global_wide; menu.rtg = global_rtg;
@@ -974,10 +1036,19 @@ static void flush_disk(int drive, const char *when)
 {
 	char msg[DSKWRITE_MSG];
 	int r;
+#ifndef NO_WBRETRY
+	/* tried again each time (24 Dec 2026): after one failure nothing more was written until the disk came
+	 * out, even with the disk's write protection off again or room made on it */
+	if (!menu.diskwrite || !disk_in[drive][0] || !disk_img[drive]) return;
+#else
 	if (!menu.diskwrite || !disk_in[drive][0] || !disk_img[drive] || disk_wbfail[drive]) return;
+#endif
 	if (!DiskImage_IsImageDirty(drive)) return;
 	r = DskWrite_Flush(drive, disk_in[drive], &disk_img[drive], &disk_len[drive], msg);
 	if (r == 0) return;
+#ifndef NO_WBRETRY
+	if (r > 0) disk_wbfail[drive] = 0;
+#endif
 	if (r > 0) disk_written[drive] = 1;   /* save states: the file is no longer what the game started with */
 	Sys_Log("drive %c (%s): '%s' %s", 'A' + drive, when, disk_in[drive], msg);
 	if (r < 0) {
@@ -1216,7 +1287,18 @@ static int save_state(int slot)
 	}
 	Sys_MakeDir("PROGDIR:States");
 	state_path(slot, path);
+#ifndef NO_SAFEFILES
+	/* a volume that cuts names: slots 1 to 4 of a long name would be one file */
+	if (!Host_NameKept(path)) {
+		free(d);
+		snprintf(state_note, sizeof state_note, "State %d not saved: can't write, the name is too long for this disk", slot);
+		Sys_Log("state: %s (%s)", state_note, path);
+		return 0;
+	}
+	beside(path, tmp);
+#else
 	sprintf(tmp, "%s.tmp", path);
+#endif
 	f = fopen(tmp, "wb");
 	ok = f && fwrite(d, 1, l, f) == l;
 	if (f && fclose(f)) ok = 0;
@@ -1259,6 +1341,10 @@ static int state_check(int slot)
 	snprintf(state_note, sizeof state_note, "State %d: %s", slot, msg[0] ? msg : "not an Arnold save state");
 	return 0;
 }
+#ifndef NO_STARTSTATE
+#define STATE_FILE (-1)   /* load_state's "slot": the .sna given at start (icon, Shell, Lupa) */
+static char state_file[SYS_PATH];
+#endif
 /* load state_buf (read by state_read / state_check) */
 static int load_state(int slot)
 {
@@ -1269,6 +1355,9 @@ static int load_state(int slot)
 	if (r != SAVESTATE_EXACT) {
 		if (r == SAVESTATE_PLAIN) TapeAuto_Stop();   /* another machine now: nothing to type for */
 		if (r == SAVESTATE_PLAIN) snprintf(state_note, sizeof state_note, "Slot %d: a plain snapshot, loaded the lossy way", slot);
+#ifndef NO_STARTSTATE
+		else if (slot == STATE_FILE) snprintf(state_note, sizeof state_note, "State not loaded: %s", msg);
+#endif
 		else snprintf(state_note, sizeof state_note, "State %d not loaded: %s", slot, msg);
 		Sys_Log("state: %s", state_note);
 		return r == SAVESTATE_PLAIN;
@@ -1276,10 +1365,16 @@ static int load_state(int slot)
 	if (ld.hostlen >= 8 * 8 && state_get8(ld.host) == STATE_HOSTMAGIC) {
 		long v[STATE_HOSTN]; int i, n = (int)(ld.hostlen / 8);
 		for (i = 0; i < STATE_HOSTN && i < n; i++) v[i] = state_get8(ld.host + 8 * i);
+#ifndef NO_STARTSTATE
+		if (slot != STATE_FILE)   /* a key script given with the file starts at its own frame 0 */
+#endif
 		script_frame = v[1];
 		Sys_AudioDcState(v + 2, 1);
 		gx_autostart = (v[7] == 2 && n >= STATE_HOSTN14) ? (int)v[8] : 0;
 		if (v[7] == 2 && n >= STATE_HOSTN) TapeAuto_SetState(v + 9); else TapeAuto_Stop();
+#ifndef NO_STARTSTATE
+		if (slot != STATE_FILE)
+#endif
 		if (script_on) KeyScript_Seek(script_frame);
 	}
 	/* the drives and the deck as the state has them */
@@ -1289,6 +1384,13 @@ static int load_state(int slot)
 		else if (ld.disk[d] == 2) {
 			/* the state's own copy of its disk: written back to the file it came from
 			 * if that is the disk in the drive now, else kept in memory only */
+#ifndef NO_SAMEDISK
+			/* the same name is not enough (24 Dec 2026): another game's Disk1.dsk was written over */
+			if (disk_in[d][0] && !strcmp(file_part(disk_in[d]), ld.disk_name[d]) && !DskWrite_SameDisk(d, disk_img[d], disk_len[d])) {
+				Sys_Log("state: drive %c: its disk is not the '%s' in the drive: kept in memory, the file is left alone", 'A' + d, disk_in[d]);
+				disk_in[d][0] = 0; menu_disk[0] = 0; drop_image(d);
+			} else
+#endif
 			if (strcmp(file_part(disk_in[d]), ld.disk_name[d])) { disk_in[d][0] = 0; menu_disk[0] = 0; drop_image(d); }
 			else disk_written[d] = 1;
 		}
@@ -1296,8 +1398,15 @@ static int load_state(int slot)
 	if (ld.tape) { tape_in[0] = 0; menu.tape[0] = 0; }
 	/* the keyboard and joystick as they are now, not as they were when saved (a key
 	 * script is the input of a test run: its keys stay as the state has them) */
+#ifndef NO_STARTSTATE
+	if (slot == STATE_FILE) CPC_ClearKeyboard(); else
+#endif
 	if (!script_on) CPC_ClearKeyboard();
 	kb_joy = 0; joy_prev = 0;
+#ifndef NO_STARTSTATE
+	if (slot == STATE_FILE) snprintf(state_note, sizeof state_note, "Loaded state %.60s", file_part(state_file));
+	else
+#endif
 	snprintf(state_note, sizeof state_note, "Loaded state %d of %.50s", slot, state_game);
 	Sys_Log("state: %s", state_note);
 	return 1;
@@ -1764,13 +1873,34 @@ int main(int argc, char **argv)
 		int r;
 		if (state_buf) free(state_buf);
 		state_buf = data; state_len = len;
+#ifndef NO_STARTSTATE
+		/* an Arnold state holds the picture and its draw position, so it is loaded once the emulation
+		 * screen is up, like the menu's Load state. Before that there is no render buffer, and it was
+		 * refused ("The state is damaged (render position)"). Checked here: a state this machine
+		 * can't take is refused below, on Workbench, as before. */
+		if (SaveState_Check(state_buf, state_len, msg, sizeof msg) == 1) {
+			strncpy(state_file, sna, sizeof state_file - 1);
+			pending_load = STATE_FILE;
+		} else {
+#endif
 		r = SaveState_Load(state_buf, state_len, msg, sizeof msg, NULL);
 		if (r != SAVESTATE_REFUSED) TapeAuto_Stop();   /* the snapshot is the machine now (its own host data is not applied here) */
 		Sys_Log("snapshot '%s': %s", sna, r == SAVESTATE_EXACT ? "Arnold save state, exact" : r == SAVESTATE_PLAIN ? "plain, loaded the upstream way" : msg);
 		if (r == SAVESTATE_REFUSED) { char e[360]; sprintf(e, "Snapshot not loaded:\n%.300s", msg); Sys_MenuError(e); }
+#ifndef NO_STARTSTATE
+		}
+#endif
 	}
 	if (!want_menu && load_slot > 0) {   /* LOADSTATE=n: the game's state n, straight away (tests) */
+#ifndef NO_STARTSTATE
+		char msg[300];
+		int there = state_read(load_slot);
+		pending_load = 0;   /* a .sna given as well: this one wins (state_buf is its file now) */
+		if (there && SaveState_Check(state_buf, state_len, msg, sizeof msg) == 1) pending_load = load_slot;   /* once the screen is up, as above */
+		else if (there && load_state(load_slot)) ;
+#else
 		if (state_read(load_slot) && load_state(load_slot)) ;
+#endif
 		else Sys_Log("state: LOADSTATE=%d: %s", load_slot, state_note);
 	}
 
@@ -1854,6 +1984,17 @@ int main(int argc, char **argv)
 			int slot = pending_load;
 			pending_load = 0;
 			if (!load_state(slot)) {   /* checked, so this is rare: the machine is as it was */
+#ifndef NO_STARTSTATE
+				if (slot == STATE_FILE) {
+					Sys_AudioPause(); Sys_CloseDisplay(); display_open = 0;
+					Sys_MenuError(state_note);
+					state_note[0] = 0;
+#ifndef NO_LUPA
+					if (onegame) { rc = 10; break; }
+#endif
+					want_menu = 1; continue;
+				}
+#endif
 				Sys_CloseDisplay(); display_open = 0; want_menu = 1; continue;
 			}
 		}

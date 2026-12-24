@@ -219,7 +219,12 @@ static unsigned char *TapeImage_NextBlock(void)
 
 static unsigned long TapeImage_ScaleTStates(unsigned long TStateCount)
 {
+#ifndef NO_TAPESAFE
+	/* Amiga port (24 Dec 2026, NO_TAPESAFE): the same value without passing 32 bits (from 57345 up it wrapped) */
+	return TStateCount + ((TStateCount*(T_SCALE-0x10000))>>16);
+#else
 	return (TStateCount*T_SCALE)>>16;
+#endif
 }
 
 
@@ -274,6 +279,9 @@ static void	TapeImage_UpdateCycleState(TZX_BASIC_PULSE *pBasicTone)
 {
 	unsigned long Cycles;
 
+#ifndef NO_TAPESAFE
+	if (pBasicTone->PulseWidthInTStates==0) { Cycle = BaseCycle; return; }   /* a pulse of no length in the file */
+#endif
 	/* number of cycles so far */
 	Cycles = pBasicTone->TStatesSoFar/pBasicTone->PulseWidthInTStates;
 
@@ -317,6 +325,10 @@ static void	TapeImage_SetLowLevelState(unsigned long StateType, void *StateData)
 					(pBasicTone->PulseWidthInTStates)*pBasicTone->NumCycles;
 
 			/* number of t-states executed of this tone */
+#ifndef NO_TAPESAFE
+			if (pBasicTone->TStatesRemaining < TapeImage_Global_TStatesRemaining) pBasicTone->TStatesRemaining = 0;   /* shorter than what is already played: over at the next step, not 2^32 T-states away */
+			else
+#endif
 			pBasicTone->TStatesRemaining -= TapeImage_Global_TStatesRemaining;
 
 			pBasicTone->TStatesSoFar = TapeImage_Global_TStatesRemaining;
@@ -452,6 +464,11 @@ static void TZX_PushLoop(unsigned long BlockIndex, unsigned long LoopCount)
 
 	TZX_CurrentLoop.LoopCount = LoopCount;
 	TZX_CurrentLoop.BlockIndex = BlockIndex;
+#ifndef NO_TAPESAFE
+	/* a loop past block 255: the index is a byte (also in the save states), so its high part
+	   goes above the 16-bit count */
+	if (LoopCount != 0) TZX_CurrentLoop.LoopCount |= (BlockIndex >> 8) << 16;
+#endif
 }
 
 /* call here if loop end found */
@@ -466,7 +483,11 @@ static int TZX_UpdateLoop(void)
 	TZX_CurrentLoop.LoopCount--;
 
 	/* loop over? */
+#ifndef NO_TAPESAFE
+	if ((TZX_CurrentLoop.LoopCount & 0xffff)==0)
+#else
 	if (TZX_CurrentLoop.LoopCount==0)
+#endif
 	{
 		/* pop from stack */
 		TZX_LoopStack_Pop();
@@ -474,7 +495,11 @@ static int TZX_UpdateLoop(void)
 	}
 	
 	/* do the loop */
+#ifndef NO_TAPESAFE
+	return (int)(TZX_CurrentLoop.BlockIndex | ((TZX_CurrentLoop.LoopCount >> 16) << 8));
+#else
 	return TZX_CurrentLoop.BlockIndex;
+#endif
 }
 
 /***************************************************/
@@ -509,7 +534,11 @@ static BOOL TapeImage_DoLowLevelState(int TStatesPassed)
 					pBasicTone->TStatesSoFar+=TStatesPassed;
 
 					/* number of cycles so far */
+#ifndef NO_TAPESAFE
+					Cycles = pBasicTone->NumCycles;   /* all of them (the division gave the same for pulses of 4 T-states up) */
+#else
 					Cycles = pBasicTone->TStatesSoFar/pBasicTone->PulseWidthInTStates;
+#endif
 
 					if (Cycles & 1)
 					{
@@ -1218,10 +1247,68 @@ static BOOL	TapeImage_HandleBlock0x014(void)
 /* returns TRUE if completed block, else FALSE */
 static BOOL TapeImage_HandleBlock0x015(void)
 {
+#ifndef NO_TAPESAFE
+	/* Amiga port (24 Dec 2026): Direct Recording, one bit a sample (high bit first), 1 = high. It was
+	 * never written, so the tape stopped here for good. Samples of the same level are played as one
+	 * pulse; the variables are the data blocks' own, so save states keep their format. */
+	unsigned char *b = TapeImage_HighLevelStateBlockPtr;
+	unsigned long T = TapeImage_GetWord(b + 0x00);
+	unsigned long Level = 0, Run = 0;
+
+	switch (TapeImage_HighLevelState)
+	{
+		case 0:
+			TapeImage_BytesRemaining = TapeImage_GetValue(b + 0x05, 3);
+			TapeImage_NumBitsUsedInLastByte = TapeImage_GetByte(b + 0x04);
+			if (TapeImage_NumBitsUsedInLastByte == 0 || TapeImage_NumBitsUsedInLastByte > 8) TapeImage_NumBitsUsedInLastByte = 8;
+			TapeImage_pData = b + 0x08;
+			TapeImage_BitsRemainingInCurrentByte = 0;
+			TapeImage_HighLevelState++;
+			/* fall through */
+		case 1:
+			for (; T != 0; Run++)
+			{
+				if (TapeImage_BitsRemainingInCurrentByte == 0)
+				{
+					if (TapeImage_BytesRemaining == 0) break;
+					TapeImage_CurrentExpandedDataByte = TapeImage_GetByte(TapeImage_pData);
+					TapeImage_pData++;
+					TapeImage_BitsRemainingInCurrentByte = TapeImage_BytesRemaining == 1 ? TapeImage_NumBitsUsedInLastByte : 8;
+					TapeImage_BytesRemaining--;
+				}
+				if (Run != 0 && ((TapeImage_CurrentExpandedDataByte & 0x80) != Level || T * (Run + 1) > 0xffff)) break;
+				Level = TapeImage_CurrentExpandedDataByte & 0x80;
+				TapeImage_CurrentExpandedDataByte <<= 1;
+				TapeImage_BitsRemainingInCurrentByte--;
+			}
+			if (Run != 0)
+			{
+				BaseCycle = Level ? 1 : 0;
+				BasicTone.PulseWidthInTStates = TapeImage_ScaleTStates(T * Run);
+				BasicTone.NumCycles = 1;
+				TapeImage_SetLowLevelState(TZX_STATE_BASIC_PULSE, &BasicTone);
+				return FALSE;
+			}
+			TapeImage_HighLevelState++;
+			/* fall through */
+		case 2:
+			TapeImage_HighLevelState++;
+			if (TapeImage_GetWord(b + 0x02) != 0)
+			{
+				BasicPause.PauseInTStates = TapeImage_MillisecondsToTStates(TapeImage_GetWord(b + 0x02));
+				TapeImage_SetLowLevelState(TZX_STATE_BASIC_PAUSE, &BasicPause);
+				return FALSE;
+			}
+			return TRUE;
+		default:
+			return TRUE;
+	}
+#else
 	switch (TapeImage_HighLevelState)
 	{
 	}
 	return FALSE;
+#endif
 }
 
 
@@ -1334,7 +1421,11 @@ static char	*TapeImage_ArchiveInfo_GetTextID(int Byte)
 */
 int GetBlockIndexFromSignedOffset(int Base, signed short Offset)
 {
+#ifndef NO_TAPESAFE
+	long destination_block;   /* signed: a jump to before the start goes to the start, not to the end */
+#else
 	unsigned long destination_block;
+#endif
 
 	destination_block=Base+Offset;
 
@@ -1942,6 +2033,9 @@ static BOOL		TapeImage_BlockIsValid(unsigned char *pBlockPtr, unsigned char *pTa
 	unsigned long BlockLength;
 
 	BlockLength = TapeImage_GetBlockLength(pBlockPtr);
+#ifndef NO_TAPESAFE
+	if (BlockLength==0) return FALSE;   /* a damaged length that wraps to nothing: the walk never got past it */
+#endif
 	
 	/* check size does not exceed size of tape image */
 	if (BlockLength<TapeImageSize)
@@ -1967,6 +2061,9 @@ static BOOL	TapeImage_Validate(unsigned char *pTapeImage, unsigned long TapeImag
 {
 	BOOL Validity = FALSE;
 
+#ifndef NO_TAPESAFE
+	if (TapeImageSize <= 10) return FALSE;
+#endif
 	if (memcmp(pTapeImage,TZX_TapeHeader,7)==0)
 	{
 		/* main header is valid */
@@ -2015,9 +2112,16 @@ static BOOL	TapeImage_Validate(unsigned char *pTapeImage, unsigned long TapeImag
 static void	TapeImage_GetNext(void)
 {
 	BOOL bContinue = FALSE;
+#ifndef NO_TAPESAFE
+	unsigned long Blocks = 0;
+#endif
 
 	do
 	{
+#ifndef NO_TAPESAFE
+		/* jumps or loops with nothing to play between them: the end of the tape */
+		if (++Blocks > 100000) { pCurrentBlockPtr = NULL; return; }
+#endif
 		/* setup index of current block */
 		CurrentBlockIndex = NextBlockIndex;
 
@@ -2086,7 +2190,12 @@ static void TapeImage_Setup(unsigned char *pTapeImage)
 /* insert a tape image */
 int TapeImage_Insert(const unsigned char *pTapeImageData, const unsigned long TapeImageDataSize)
 {
+#ifndef NO_TAPESAFE
+	pTapeImage = malloc(TapeImageDataSize + 32);   /* a cut-off last block's header is looked at before its length is known */
+	if (pTapeImage!=NULL) memset(pTapeImage + TapeImageDataSize, 0, 32);
+#else
 	pTapeImage = malloc(TapeImageDataSize);
+#endif
 
 	if (pTapeImage!=NULL)
 	{
