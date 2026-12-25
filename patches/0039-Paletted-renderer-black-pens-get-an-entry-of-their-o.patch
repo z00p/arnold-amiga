@@ -1,7 +1,7 @@
-From 189acb7fd980ed54d2356f818fc9a380f3e05888 Mon Sep 17 00:00:00 2001
+From 078129a48b49ba1e7076b631f14d3b0911649fa9 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:07 +0000
-Subject: [PATCH 39/55] Paletted renderer: black pens get an entry of their own
+Date: Fri, 25 Dec 2026 19:43:01 +0000
+Subject: [PATCH 39/59] Paletted renderer: black pens get an entry of their own
 
 Palette_MatchColour no longer matches a pen to entry 0. Entry 0 is kept
 black for blanking (Render_PaletteIndexBlack), but a host may show it as

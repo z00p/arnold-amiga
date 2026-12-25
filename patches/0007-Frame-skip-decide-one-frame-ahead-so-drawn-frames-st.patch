@@ -1,7 +1,7 @@
-From 4a41d096e74ad0ac56e7e9c77417f4d18f1c091a Mon Sep 17 00:00:00 2001
+From edc337695a5cd64f94c4621bdc96c22d1d0f7212 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:58:55 +0000
-Subject: [PATCH 07/55] Frame skip: decide one frame ahead so drawn frames
+Date: Fri, 25 Dec 2026 19:42:50 +0000
+Subject: [PATCH 07/59] Frame skip: decide one frame ahead so drawn frames
  start cleanly
 
 The core's frame skip turns drawing back on at the frame boundary, which falls

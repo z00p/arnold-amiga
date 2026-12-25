@@ -1463,7 +1463,7 @@ static void     ASIC_UpdateRAMWithInternalDCSR(void)
         unsigned char thisDCSR = (unsigned char)((ASIC_Data.InternalDCSR & 0x07f) | ASIC_Data.ASIC_DCSR2);
 		unsigned char *pAddr = &ASIC_Data.ASIC_Ram[0x02c00];
 
-        for (i=15; i>=0; i--)
+        DCSR_FILL(i, pAddr, thisDCSR)
         {
 			pAddr[i] = (unsigned char)thisDCSR;
         }
@@ -2053,7 +2053,7 @@ void    ASIC_WriteRam(int Addr,int Data)
 			}
 			else
 			{
-				int ChannelIndex = (Addr & 0x0f)>>2;
+				int ChannelIndex = (Addr & 0x0f)>>2; DMA_CHECK3(ChannelIndex)
         
                 switch (Addr & 0x03)
                 {
@@ -2215,7 +2215,7 @@ void    ASIC_DMA_ExecuteCommand(int ChannelIndex)
                         /* pause of 0 is equivalent to a NOP */
                         int PauseCount = Command & 0x0fff;
 
-                        if (PauseCount-1!=0)
+                        if (DMA_PAUSES(PauseCount))
                         {
 							pChannel->PauseCount = PauseCount-1;
                             pChannel->PrescaleCount = ASIC_Data.DMA[ChannelIndex].Prescale;
@@ -2486,8 +2486,8 @@ void	ASIC_GenerateSpriteActiveMaskForLine(int Line)
 		}
 
         /* return mask */
-        ASIC_Data.SpriteEnableMaskOnLine = SpriteActiveMask;
-		ASIC_ColMaskValid = 0;
+		ASIC_KEEPMASK(SpriteActiveMask)
+        ASIC_Data.SpriteEnableMaskOnLine = SpriteActiveMask; ASIC_DROPMASK
 
 /*		return SpriteActiveMask; */
 }

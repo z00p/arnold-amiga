@@ -4118,7 +4118,7 @@ static void CRTC_PrepareRun(void)
 	else
 	{
 		best = CRTC_Distance8(CRTCRegisters[0], hc);
-		d = CRTC_Distance8(CRTCRegisters[0] >> 1, hc);			if (d < best) best = d;
+		if (CRTC_HALFLINE_DUE) { d = CRTC_Distance8(CRTCRegisters[0] >> 1, hc);	if (d < best) best = d; }
 		d = CRTC_Distance8(CRTCRegisters[2], hc);				if (d < best) best = d;
 		d = CRTC_Distance8(CRTC_InternalState.HStart, hc);		if (d < best) best = d;
 		d = CRTC_Distance8(CRTC_InternalState.HEnd, hc);		if (d < best) best = d;

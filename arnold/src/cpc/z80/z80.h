@@ -414,4 +414,47 @@ void Z80_Cold(void);
 #else
 #define Z80_RESET_IR()
 #endif
+/* Amiga port (24 Dec 2026, 2.6): two savings in the run-based CRTC (crtc.c), each exact.
+ * NO_HALFSKIP: the middle of a line is an event only when it changes the VSYNC flag.
+ * NO_KEEPMASK: the sprites' column mask is kept when the next line has the same sprites. */
+#ifndef NO_HALFSKIP
+#define CRTC_HALFLINE_DUE (((CRTC_InternalState.CRTC_Flags ^ CRTC_InternalState.CRTC_HalfHtotFlags) & CRTC_VS_FLAG) != 0)
+#else
+#define CRTC_HALFLINE_DUE 1
+#endif
+#ifndef NO_KEEPMASK
+#define ASIC_KEEPMASK(m) if (ASIC_Data.SpriteEnableMaskOnLine != (m)) ASIC_ColMaskValid = 0;
+#define ASIC_DROPMASK
+#else
+#define ASIC_KEEPMASK(m)
+#define ASIC_DROPMASK ASIC_ColMaskValid = 0;
+#endif
+/* Amiga port (24 Dec 2026, 2.6; checked with tools/next26/z80flags.sh). NO_Z80FLAGS: as before.
+ * IN r,(C) keeps the carry; BIT 7,(HL) / (IX+d) sets the sign flag; ADD / ADC / SBC of a pair and CPI / CPD give
+ * the half carry (and bits 5 and 3: of the high byte; of A - (HL) - H for CPI). */
+#ifndef NO_Z80FLAGS
+#define Z80_IN_KEEPC |=
+#define Z80_BIT_SIGN Flags |= Result & Z80_SIGN_FLAG;
+#define Z80_BIT7_SIGN Flags |= R.TempByte & Z80_SIGN_FLAG;
+#define Z80_H16_GET(a, b) Z80_BYTE H16 = (Z80_BYTE)(((((a) ^ (b) ^ Result) & 0x1000) | (Result & 0x2800)) >> 8);
+#define Z80_H16_PUT | H16
+#define Z80_CP_H(r) { Z80_BYTE h = (Z80_BYTE)((R.AF.B.h ^ R.TempByte ^ (r)) & 0x10), n = (Z80_BYTE)((r) - (h >> 4)); \
+	Z80_FLAGS_REG = (Z80_BYTE)((Z80_FLAGS_REG & 0xc7) | h | (n & 0x08) | ((n & 0x02) << 4)); }
+#else
+#define Z80_IN_KEEPC =
+#define Z80_BIT_SIGN
+#define Z80_BIT7_SIGN
+#define Z80_H16_GET(a, b)
+#define Z80_H16_PUT
+#define Z80_CP_H(r)
+#endif
+/* An interrupt in mode 0 runs the RST or CALL on the bus: it returns to the next instruction, not one byte past its
+ * start (NO_IM0RET). */
+#ifndef NO_IM0RET
+#define Z80_IM0_RET 0
+#define Z80_IM0_CALL 0
+#else
+#define Z80_IM0_RET 1
+#define Z80_IM0_CALL 3
+#endif
 #endif

@@ -1,7 +1,7 @@
-From 93034c45d94db77f07894d3f3714909f36e2b11b Mon Sep 17 00:00:00 2001
+From c684c07a4f677b6bfe24df3fbb867ab1b093cd67 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:02 +0000
-Subject: [PATCH 25/55] CRTC: register writes at their I/O cycle, not at the
+Date: Fri, 25 Dec 2026 19:42:56 +0000
+Subject: [PATCH 25/59] CRTC: register writes at their I/O cycle, not at the
  start of the OUT
 
 The CRTC was run after each whole Z80 instruction, so an OUT reached it at the

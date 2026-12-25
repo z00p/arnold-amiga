@@ -1,0 +1,119 @@
+From 051fbca1dc39e4b3946b608a98f48cadfc8cc92c Mon Sep 17 00:00:00 2001
+From: z00p <4281321+z00p@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 19:43:07 +0000
+Subject: [PATCH 56/59] Disks: drives 2 and 3, a track with fewer sectors; the
+ last byte of a snapshot
+
+The CPC has only the first drive select line, so drives 2 and 3 are 0 and 1;
+they read past the drive table (NO_DRIVE23). A track formatted with fewer
+sectors could leave the head past the last one for good (NO_IDWRAP). The last
+byte of a memory chunk in a v3 snapshot was left out when it stood for itself
+(NO_SNAPEND).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/cpc/fdd.c    | 4 ++--
+ src/cpc/fdd.h    | 6 ++++++
+ src/cpc/fdi.c    | 2 +-
+ src/cpc/fdi.h    | 6 ++++++
+ src/cpc/snapv3.c | 2 +-
+ src/cpc/snapv3.h | 8 ++++++++
+ 6 files changed, 24 insertions(+), 4 deletions(-)
+
+diff --git a/src/cpc/fdd.c b/src/cpc/fdd.c
+index 3ba939d..b75a245 100644
+--- a/src/cpc/fdd.c
++++ b/src/cpc/fdd.c
+@@ -5,12 +5,12 @@ static FDD drive[2];
+ 
+ FDD		*FDD_GetDrive(int DriveIndex)
+ {
+-	return &drive[DriveIndex];
++	return &drive[FDD_UNIT(DriveIndex)];
+ }
+ 
+ unsigned long FDD_GetFlags(int DriveIndex)
+ {
+-	return drive[DriveIndex].Flags;
++	return drive[FDD_UNIT(DriveIndex)].Flags;
+ }
+ 
+ 
+diff --git a/src/cpc/fdd.h b/src/cpc/fdd.h
+index 83f61f3..65190b8 100644
+--- a/src/cpc/fdd.h
++++ b/src/cpc/fdd.h
+@@ -74,4 +74,10 @@ void	FDD_PerformStep(unsigned long DriveIndex, signed int StepDirection);
+ /* NO_DSK80 (define): drive A stays a 43-track 3" drive whatever the image. */
+ void	FDD_FitDiskTracks(int DriveIndex, int DiskTracks);
+ 
++/* fdd.c: the CPC has only the first drive select line, so drives 2 and 3 are 0 and 1 (NO_DRIVE23: past the table) */
++#ifndef NO_DRIVE23
++#define FDD_UNIT(n) ((n) & 1)
++#else
++#define FDD_UNIT(n) (n)
++#endif
+ #endif
+diff --git a/src/cpc/fdi.c b/src/cpc/fdi.c
+index f0ec156..db82e0c 100644
+--- a/src/cpc/fdi.c
++++ b/src/cpc/fdi.c
+@@ -121,7 +121,7 @@ unsigned long	FDI_GetNextID(CHRN *pCHRN)
+ 		fdi.drive->CurrentIDIndex++;
+ 
+ 		/* beyond last sector of this track? */
+-		if (fdi.drive->CurrentIDIndex==SPT)
++		if (fdi.drive->CurrentIDIndex FDI_PAST SPT)
+ 		{
+ 			/* yes, reset id */
+ 
+diff --git a/src/cpc/fdi.h b/src/cpc/fdi.h
+index dfd0516..8e5ea37 100644
+--- a/src/cpc/fdi.h
++++ b/src/cpc/fdi.h
+@@ -39,5 +39,11 @@ void			FDI_EmptyTrack(void);
+ void			FDI_AddSector(CHRN *, int N, int Filler);
+ void			FDI_SetDensity(int);
+ 
++/* fdi.c: the head may already be past the last sector (a format with fewer, or a side with fewer): NO_IDWRAP */
++#ifndef NO_IDWRAP
++#define FDI_PAST >=
++#else
++#define FDI_PAST ==
++#endif
+ #endif
+ 
+diff --git a/src/cpc/snapv3.c b/src/cpc/snapv3.c
+index aa4759e..0aa3ba8 100644
+--- a/src/cpc/snapv3.c
++++ b/src/cpc/snapv3.c
+@@ -198,7 +198,7 @@ void	SnapshotV3_HandleChunk(RIFF_CHUNK *pCurrentChunk,unsigned long Size)
+ 				++pChunkData;
+ 				nChunkLength--;
+ 
+-				if (nChunkLength!=0)
++				if (nChunkLength!=0 SNAPV3_LAST(ch))
+ 				{
+ 					/* possible repetition of a byte */
+ 					if (ch==0x0e5)
+diff --git a/src/cpc/snapv3.h b/src/cpc/snapv3.h
+index c1dc77d..0113883 100644
+--- a/src/cpc/snapv3.h
++++ b/src/cpc/snapv3.h
+@@ -39,5 +39,13 @@ void SnapshotV3_EndChunk();
+ 
+ unsigned long SnapshotV3_CPCPlus_CalculateOutputSize();
+ 
++/* The last byte of a memory chunk counts when it stands for itself
++ * (NO_SNAPEND: as before) */
++#ifndef NO_SNAPEND
++#define SNAPV3_LAST(ch) || (ch)!=0x0e5
++#else
++#define SNAPV3_LAST(ch)
++#endif
++
+ #endif
+ 
+-- 
+2.50.0.windows.2
+

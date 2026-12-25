@@ -507,4 +507,18 @@ void	CPC_ColdChips(void);   /* cpc.c, end */
 #else
 #define CPC_COLD_CHIPS()
 #endif
+/* Amiga port (24 Dec 2026, found by the review of 2.4). On the Plus an IN from a CRTC register's write port
+ * or the Gate Array's writes to it as an OUT does, so it ends the quiet run as well (NO_INRUN). */
+#if !defined(NO_INRUN) && !defined(NO_E)
+#define CPC_IN_RUN(p) if (((p) & 0x0c000) != 0x0c000 && (((p) & 0x4000) || !((p) & 0x0200)) && CPC_GetHardware() == CPC_HW_CPCPLUS) CRTC_InvalidateRun();
+#else
+#define CPC_IN_RUN(p)
+#endif
+/* Cells up to a sprite pixel write are drawn before it: running the CRTC up to the write can leave some
+ * deferred, and they showed the new pixel (NO_SPRFLUSH). */
+#if !defined(NO_SPRFLUSH) && !defined(NO_E)
+#define CPC_SPR_FLUSH() { extern int CRTC_Pending; extern void CRTC_Flush(void); if (CRTC_Pending) CRTC_Flush(); }
+#else
+#define CPC_SPR_FLUSH()
+#endif
 #endif

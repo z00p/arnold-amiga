@@ -1585,7 +1585,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -1605,7 +1605,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -1625,7 +1625,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -1645,7 +1645,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -1665,7 +1665,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -1685,7 +1685,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -1705,7 +1705,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -1725,7 +1725,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -5025,7 +5025,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -5045,7 +5045,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -5065,7 +5065,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -5085,7 +5085,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -5105,7 +5105,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -5125,7 +5125,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -5145,7 +5145,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -5165,7 +5165,7 @@ R.TempByte = Z80_RD_MEM(R.MemPtr.W);
 	Z80_BYTE	Flags;						
 	const Z80_BYTE	Mask = (1<<7);				
 	Flags = Z80_FLAGS_REG & Z80_CARRY_FLAG;	/* CF not changed, NF set to zero */ 
-	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ 
+	Flags |= Z80_HALFCARRY_FLAG; Z80_BIT7_SIGN			/* HF set */ 
 	R.TempByte = (~R.TempByte) & Mask;		/* perform AND operation, but swap bit result for ZF */ 
 	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); 
 	Flags |= ((R.TempByte>>7)<<Z80_ZERO_FLAG_BIT); /* ZF */ 
@@ -7143,7 +7143,7 @@ case 0x040:
 			Z80_BYTE	Flags;						
 			Flags = Z80_FLAGS_REG;						
 			Flags = Flags & Z80_CARRY_FLAG;			
-			Flags = ZeroSignParityTable[R.BC.B.h];	
+			Flags Z80_IN_KEEPC ZeroSignParityTable[R.BC.B.h];	
 			Z80_FLAGS_REG = Flags;						
 		}											
 	Cycles = 4; 
@@ -7254,7 +7254,7 @@ case 0x048:
 			Z80_BYTE	Flags;						
 			Flags = Z80_FLAGS_REG;						
 			Flags = Flags & Z80_CARRY_FLAG;			
-			Flags = ZeroSignParityTable[R.BC.B.l];	
+			Flags Z80_IN_KEEPC ZeroSignParityTable[R.BC.B.l];	
 			Z80_FLAGS_REG = Flags;						
 		}											
 	Cycles = 4; 
@@ -7371,7 +7371,7 @@ case 0x050:
 			Z80_BYTE	Flags;						
 			Flags = Z80_FLAGS_REG;						
 			Flags = Flags & Z80_CARRY_FLAG;			
-			Flags = ZeroSignParityTable[R.DE.B.h];	
+			Flags Z80_IN_KEEPC ZeroSignParityTable[R.DE.B.h];	
 			Z80_FLAGS_REG = Flags;						
 		}											
 	Cycles = 4; 
@@ -7493,7 +7493,7 @@ case 0x058:
 			Z80_BYTE	Flags;						
 			Flags = Z80_FLAGS_REG;						
 			Flags = Flags & Z80_CARRY_FLAG;			
-			Flags = ZeroSignParityTable[R.DE.B.l];	
+			Flags Z80_IN_KEEPC ZeroSignParityTable[R.DE.B.l];	
 			Z80_FLAGS_REG = Flags;						
 		}											
 	Cycles = 4; 
@@ -7617,7 +7617,7 @@ case 0x060:
 			Z80_BYTE	Flags;						
 			Flags = Z80_FLAGS_REG;						
 			Flags = Flags & Z80_CARRY_FLAG;			
-			Flags = ZeroSignParityTable[R.HL.B.h];	
+			Flags Z80_IN_KEEPC ZeroSignParityTable[R.HL.B.h];	
 			Z80_FLAGS_REG = Flags;						
 		}											
 	Cycles = 4; 
@@ -7739,7 +7739,7 @@ case 0x068:
 			Z80_BYTE	Flags;						
 			Flags = Z80_FLAGS_REG;						
 			Flags = Flags & Z80_CARRY_FLAG;			
-			Flags = ZeroSignParityTable[R.HL.B.l];	
+			Flags Z80_IN_KEEPC ZeroSignParityTable[R.HL.B.l];	
 			Z80_FLAGS_REG = Flags;						
 		}											
 	Cycles = 4; 
@@ -7862,7 +7862,7 @@ case 0x070:
 			Z80_BYTE	Flags;						
 			Flags = Z80_FLAGS_REG;						
 			Flags = Flags & Z80_CARRY_FLAG;			
-			Flags = ZeroSignParityTable[R.TempByte];	
+			Flags Z80_IN_KEEPC ZeroSignParityTable[R.TempByte];	
 			Z80_FLAGS_REG = Flags;						
 		}											
 	Cycles = 4; 
@@ -7970,7 +7970,7 @@ case 0x078:
 			Z80_BYTE	Flags;						
 			Flags = Z80_FLAGS_REG;						
 			Flags = Flags & Z80_CARRY_FLAG;			
-			Flags = ZeroSignParityTable[R.AF.B.h];	
+			Flags Z80_IN_KEEPC ZeroSignParityTable[R.AF.B.h];	
 			Z80_FLAGS_REG = Flags;						
 		}											
 	Cycles = 4; 
@@ -13376,7 +13376,7 @@ case 0x0c4:
 R.MemPtr.W = Z80_RD_WORD_IM0();
 if (Z80_TEST_ZERO_NOT_SET)
 {
-PUSH((R.PC.W.l+3));
+PUSH((R.PC.W.l+Z80_IM0_CALL));
 R.PC.W.l = R.MemPtr.W;
 Cycles=5;
 }
@@ -13426,7 +13426,7 @@ case 0x0cc:
 R.MemPtr.W = Z80_RD_WORD_IM0();
 if (Z80_TEST_ZERO_SET)
 {
-PUSH((R.PC.W.l+3));
+PUSH((R.PC.W.l+Z80_IM0_CALL));
 R.PC.W.l = R.MemPtr.W;
 Cycles=5;
 }
@@ -13476,7 +13476,7 @@ case 0x0d4:
 R.MemPtr.W = Z80_RD_WORD_IM0();
 if (Z80_TEST_CARRY_NOT_SET)
 {
-PUSH((R.PC.W.l+3));
+PUSH((R.PC.W.l+Z80_IM0_CALL));
 R.PC.W.l = R.MemPtr.W;
 Cycles=5;
 }
@@ -13526,7 +13526,7 @@ case 0x0dc:
 R.MemPtr.W = Z80_RD_WORD_IM0();
 if (Z80_TEST_CARRY_SET)
 {
-PUSH((R.PC.W.l+3));
+PUSH((R.PC.W.l+Z80_IM0_CALL));
 R.PC.W.l = R.MemPtr.W;
 Cycles=5;
 }
@@ -13576,7 +13576,7 @@ case 0x0e4:
 R.MemPtr.W = Z80_RD_WORD_IM0();
 if (Z80_TEST_PARITY_ODD)
 {
-PUSH((R.PC.W.l+3));
+PUSH((R.PC.W.l+Z80_IM0_CALL));
 R.PC.W.l = R.MemPtr.W;
 Cycles=5;
 }
@@ -13626,7 +13626,7 @@ case 0x0ec:
 R.MemPtr.W = Z80_RD_WORD_IM0();
 if (Z80_TEST_PARITY_EVEN)
 {
-PUSH((R.PC.W.l+3));
+PUSH((R.PC.W.l+Z80_IM0_CALL));
 R.PC.W.l = R.MemPtr.W;
 Cycles=5;
 }
@@ -13676,7 +13676,7 @@ case 0x0f4:
 R.MemPtr.W = Z80_RD_WORD_IM0();
 if (Z80_TEST_POSITIVE)
 {
-PUSH((R.PC.W.l+3));
+PUSH((R.PC.W.l+Z80_IM0_CALL));
 R.PC.W.l = R.MemPtr.W;
 Cycles=5;
 }
@@ -13726,7 +13726,7 @@ case 0x0fc:
 R.MemPtr.W = Z80_RD_WORD_IM0();
 if (Z80_TEST_MINUS)
 {
-PUSH((R.PC.W.l+3));
+PUSH((R.PC.W.l+Z80_IM0_CALL));
 R.PC.W.l = R.MemPtr.W;
 Cycles=5;
 }
@@ -13748,7 +13748,7 @@ case 0x0ff:
 /* RST 0x0038 */
 	
 /* push return address on stack */	
-PUSH((Z80_WORD)(R.PC.W.l+1));			
+PUSH((Z80_WORD)(R.PC.W.l+Z80_IM0_RET));			
 /* set memptr to address */	
 R.MemPtr.W = 0x0038;	
 /* set program counter to memptr */ 

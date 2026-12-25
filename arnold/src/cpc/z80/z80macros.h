@@ -275,7 +275,7 @@ Z80_FLAGS_REG = Z80_FLAGS_REG | ((Result>>16) & 0x01); \
 	Flags |= Z80_HALFCARRY_FLAG;			/* HF set */ \
 \
 	Result = Register & Mask;		/* perform AND operation */ \
-	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); \
+	Flags |= R.MemPtr.B.h & ((1<<5) | (1<<3)); Z80_BIT_SIGN \
 	Result = (~Result) & Mask; /* if bit is 1, then ZF is reset */ \
 	Flags |= ((Result>>BitIndex)<<Z80_ZERO_FLAG_BIT); /* ZF */ \
 	Flags |= ((Result>>BitIndex)<<Z80_PARITY_FLAG_BIT); /* PF is a copy of ZF */ \
@@ -1103,11 +1103,11 @@ Z80_FLAGS_REG = Z80_FLAGS_REG | (Register & 0x001)
                                                                         \
         Result = (Z80_LONG)Register1 + (Z80_LONG)Register2;             \
                                                                         \
-        SET_CARRY_FLAG_ADD16(Result);           \
+        Z80_H16_GET(Register1,Register2) SET_CARRY_FLAG_ADD16(Result);           \
                                                                         \
         Register1 = (Z80_WORD)Result;           \
                                                                         \
-        Z80_FLAGS_REG = Z80_FLAGS_REG & (Z80_CARRY_FLAG | Z80_ZERO_FLAG | Z80_PARITY_FLAG | Z80_SIGN_FLAG); \
+        Z80_FLAGS_REG = Z80_FLAGS_REG & (Z80_CARRY_FLAG | Z80_ZERO_FLAG | Z80_PARITY_FLAG | Z80_SIGN_FLAG) Z80_H16_PUT; \
 }
 
 
@@ -1118,7 +1118,7 @@ Z80_FLAGS_REG = Z80_FLAGS_REG | (Register & 0x001)
                                                                         \
         Result = (Z80_LONG)R.HL.W + (Z80_LONG)Register + (Z80_LONG)(Z80_FLAGS_REG & Z80_CARRY_FLAG);                \
                                                                         \
-        SET_OVERFLOW_FLAG_HL_ADD(Register,Result); \
+        Z80_H16_GET(R.HL.W,Register) SET_OVERFLOW_FLAG_HL_ADD(Register,Result); \
         SET_CARRY_FLAG_ADD16(Result);           \
         /*SET_HALFCARRY_HL_ADD(Register, Result);*/     \
                                                                         \
@@ -1127,7 +1127,7 @@ Z80_FLAGS_REG = Z80_FLAGS_REG | (Register & 0x001)
         SET_SIGN_FLAG16(R.HL.W);                \
         SET_ZERO_FLAG16(R.HL.W);                \
                                                                         \
-        Z80_FLAGS_REG = Z80_FLAGS_REG & (Z80_CARRY_FLAG | Z80_ZERO_FLAG | Z80_PARITY_FLAG | Z80_SIGN_FLAG); \
+        Z80_FLAGS_REG = Z80_FLAGS_REG & (Z80_CARRY_FLAG | Z80_ZERO_FLAG | Z80_PARITY_FLAG | Z80_SIGN_FLAG) Z80_H16_PUT; \
 }
 
 
@@ -1137,7 +1137,7 @@ Z80_FLAGS_REG = Z80_FLAGS_REG | (Register & 0x001)
                                                                         \
         Result = (Z80_LONG)R.HL.W - (Z80_LONG)Register - (Z80_LONG)(Z80_FLAGS_REG & Z80_CARRY_FLAG);                \
                                                                         \
-        SET_OVERFLOW_FLAG_HL_SUB(Register,Result); \
+        Z80_H16_GET(R.HL.W,Register) SET_OVERFLOW_FLAG_HL_SUB(Register,Result); \
         SET_CARRY_FLAG_SUB16(Result);                   \
         /*SET_HALFCARRY_HL_ADD(Register, Result);*/     \
                                                                         \
@@ -1146,7 +1146,7 @@ Z80_FLAGS_REG = Z80_FLAGS_REG | (Register & 0x001)
         SET_SIGN_FLAG16(R.HL.W);                \
         SET_ZERO_FLAG16(R.HL.W);                \
                                                                         \
-        Z80_FLAGS_REG = Z80_FLAGS_REG & (Z80_CARRY_FLAG | Z80_ZERO_FLAG | Z80_PARITY_FLAG | Z80_SIGN_FLAG); \
+        Z80_FLAGS_REG = Z80_FLAGS_REG & (Z80_CARRY_FLAG | Z80_ZERO_FLAG | Z80_PARITY_FLAG | Z80_SIGN_FLAG) Z80_H16_PUT; \
         Z80_FLAGS_REG = Z80_FLAGS_REG | Z80_SUBTRACT_FLAG;              \
 }
 

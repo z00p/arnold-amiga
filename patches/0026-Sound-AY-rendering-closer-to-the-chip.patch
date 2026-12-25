@@ -1,7 +1,7 @@
-From b1c23c270613bfe8d55202b294bc4a83b1877890 Mon Sep 17 00:00:00 2001
+From ca6467c3743a3c99836cae91e462276ae6523ba2 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:02 +0000
-Subject: [PATCH 26/55] Sound: AY rendering closer to the chip
+Date: Fri, 25 Dec 2026 19:42:57 +0000
+Subject: [PATCH 26/59] Sound: AY rendering closer to the chip
 
 Measured against a reference AY render (and CPCEC): tones were point-sampled
 (aliasing), hardware envelopes ran an octave high and one-shot shapes

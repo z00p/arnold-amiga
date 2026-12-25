@@ -1,0 +1,155 @@
+From f5121c3defe63cacac1a2da87367b2fb374da31f Mon Sep 17 00:00:00 2001
+From: z00p <4281321+z00p@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 19:43:06 +0000
+Subject: [PATCH 54/59] Plus: the run-based CRTC draws exactly what the
+ per-cycle one does; DMA pauses
+
+An IN from a port that writes to the CRTC or the Gate Array ends the quiet run
+(NO_INRUN), and cells before a sprite pixel write are drawn before it
+(NO_SPRFLUSH). 26 cartridges over 2500 frames now equal a build with NO_E; 4
+differed. Three savings, each exact: the middle of a line is an event only when
+it changes the VSYNC flag (NO_HALFSKIP), the sprites' column mask is kept while
+the sprites on the line stay the same (NO_KEEPMASK), and the copies of the DMA
+status are written as longs (NO_DCSRLONG). Sound DMA: PAUSE 0 is no pause and
+PAUSE 1 lasts one step of the prescaler (NO_DMAPAUSE); &6C0C-&6C0E belong to no
+channel (NO_DMACH3).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/cpc/asic.c | 10 +++++-----
+ src/cpc/asic.h | 18 ++++++++++++++++++
+ src/cpc/cpc.c  |  4 ++--
+ src/cpc/cpc.h  | 14 ++++++++++++++
+ src/cpc/crtc.c |  2 +-
+ 5 files changed, 40 insertions(+), 8 deletions(-)
+
+diff --git a/src/cpc/asic.c b/src/cpc/asic.c
+index ab22788..43811a0 100644
+--- a/src/cpc/asic.c
++++ b/src/cpc/asic.c
+@@ -1463,7 +1463,7 @@ static void     ASIC_UpdateRAMWithInternalDCSR(void)
+         unsigned char thisDCSR = (unsigned char)((ASIC_Data.InternalDCSR & 0x07f) | ASIC_Data.ASIC_DCSR2);
+ 		unsigned char *pAddr = &ASIC_Data.ASIC_Ram[0x02c00];
+ 
+-        for (i=15; i>=0; i--)
++        DCSR_FILL(i, pAddr, thisDCSR)
+         {
+ 			pAddr[i] = (unsigned char)thisDCSR;
+         }
+@@ -2053,7 +2053,7 @@ void    ASIC_WriteRam(int Addr,int Data)
+ 			}
+ 			else
+ 			{
+-				int ChannelIndex = (Addr & 0x0f)>>2;
++				int ChannelIndex = (Addr & 0x0f)>>2; DMA_CHECK3(ChannelIndex)
+         
+                 switch (Addr & 0x03)
+                 {
+@@ -2215,7 +2215,7 @@ void    ASIC_DMA_ExecuteCommand(int ChannelIndex)
+                         /* pause of 0 is equivalent to a NOP */
+                         int PauseCount = Command & 0x0fff;
+ 
+-                        if (PauseCount-1!=0)
++                        if (DMA_PAUSES(PauseCount))
+                         {
+ 							pChannel->PauseCount = PauseCount-1;
+                             pChannel->PrescaleCount = ASIC_Data.DMA[ChannelIndex].Prescale;
+@@ -2486,8 +2486,8 @@ void	ASIC_GenerateSpriteActiveMaskForLine(int Line)
+ 		}
+ 
+         /* return mask */
+-        ASIC_Data.SpriteEnableMaskOnLine = SpriteActiveMask;
+-		ASIC_ColMaskValid = 0;
++		ASIC_KEEPMASK(SpriteActiveMask)
++        ASIC_Data.SpriteEnableMaskOnLine = SpriteActiveMask; ASIC_DROPMASK
+ 
+ /*		return SpriteActiveMask; */
+ }
+diff --git a/src/cpc/asic.h b/src/cpc/asic.h
+index 96f5630..4c93d03 100644
+--- a/src/cpc/asic.h
++++ b/src/cpc/asic.h
+@@ -342,4 +342,22 @@ unsigned char	*Cartridge_MissingPage(int Page, int CartSizeInBlocks);
+ #define CARTRIDGE_MISSING(i, size) CartridgeBlocks[(i) & ((size)-1)]
+ #endif
+ 
++/* asic.c: the sixteen copies of the DMA status register, four at a time (NO_DCSRLONG: one at a time) */
++#ifndef NO_DCSRLONG
++#define DCSR_FILL(i, p, d) { unsigned int *l = (unsigned int *)(p), v = (d) * 0x01010101U; l[0] = v; l[1] = v; l[2] = v; l[3] = v; i = -1; } for (; i>=0; i--)
++#else
++#define DCSR_FILL(i, p, d) for (i=15; i>=0; i--)
++#endif
++/* asic.c, sound DMA. PAUSE 0 is no pause (it was a very long one) and PAUSE 1 lasts one step of the prescaler
++ * (it did nothing): NO_DMAPAUSE. &6C0C-&6C0E belong to no channel (they changed channel 0's state): NO_DMACH3. */
++#ifndef NO_DMAPAUSE
++#define DMA_PAUSES(n) (n)!=0
++#else
++#define DMA_PAUSES(n) (n)-1!=0
++#endif
++#ifndef NO_DMACH3
++#define DMA_CHECK3(c) if ((c) == 3) return;
++#else
++#define DMA_CHECK3(c)
++#endif
+ #endif
+diff --git a/src/cpc/cpc.c b/src/cpc/cpc.c
+index e3c85b2..d135add 100644
+--- a/src/cpc/cpc.c
++++ b/src/cpc/cpc.c
+@@ -2318,7 +2318,7 @@ void CPC_IOCatchUp(void);
+ void CPCPlus_WriteMemoryWithASICRamEnabled(Z80_WORD Addr,Z80_BYTE Data)
+ {
+ #ifndef NO_ASICTIME
+-	if (ASICTIME_ADDR(Addr)) { CPC_IOPre = Z80_WriteNop(Addr); CPC_IOCatchUp(); }
++	if (ASICTIME_ADDR(Addr)) { CPC_IOPre = Z80_WriteNop(Addr); CPC_IOCatchUp(); CPC_SPR_FLUSH() }
+ #endif
+ 	/* Amiga port: ASIC registers (&6000-&7FFF: sprite position/size, palette,
+ 	 * split, scroll, DMA) may change what the CRTC draws next; sprite pixel
+@@ -3148,7 +3148,7 @@ Z80_BYTE        Z80_DoIn(Z80_WORD Port)
+ #ifndef NO_IOTIME_FIX
+ 	if (IOTIME_PORT_IN(Port)) CPC_IOCatchUp();
+ #endif
+-	if (CRTC_Pending) CRTC_Flush();   /* crtc.c deferred cells: the CRTC is up to date for reads */
++	CPC_IN_RUN(Port) if (CRTC_Pending) CRTC_Flush();   /* crtc.c deferred cells: the CRTC is up to date for reads */
+ 	switch (CPC_GetHardware())
+ 	{
+ 		case CPC_HW_CPC:
+diff --git a/src/cpc/cpc.h b/src/cpc/cpc.h
+index 21dac29..171a430 100644
+--- a/src/cpc/cpc.h
++++ b/src/cpc/cpc.h
+@@ -507,4 +507,18 @@ void	CPC_ColdChips(void);   /* cpc.c, end */
+ #else
+ #define CPC_COLD_CHIPS()
+ #endif
++/* Amiga port (24 Dec 2026, found by the review of 2.4). On the Plus an IN from a CRTC register's write port
++ * or the Gate Array's writes to it as an OUT does, so it ends the quiet run as well (NO_INRUN). */
++#if !defined(NO_INRUN) && !defined(NO_E)
++#define CPC_IN_RUN(p) if (((p) & 0x0c000) != 0x0c000 && (((p) & 0x4000) || !((p) & 0x0200)) && CPC_GetHardware() == CPC_HW_CPCPLUS) CRTC_InvalidateRun();
++#else
++#define CPC_IN_RUN(p)
++#endif
++/* Cells up to a sprite pixel write are drawn before it: running the CRTC up to the write can leave some
++ * deferred, and they showed the new pixel (NO_SPRFLUSH). */
++#if !defined(NO_SPRFLUSH) && !defined(NO_E)
++#define CPC_SPR_FLUSH() { extern int CRTC_Pending; extern void CRTC_Flush(void); if (CRTC_Pending) CRTC_Flush(); }
++#else
++#define CPC_SPR_FLUSH()
++#endif
+ #endif
+diff --git a/src/cpc/crtc.c b/src/cpc/crtc.c
+index ff7202f..6eaf449 100644
+--- a/src/cpc/crtc.c
++++ b/src/cpc/crtc.c
+@@ -4118,7 +4118,7 @@ static void CRTC_PrepareRun(void)
+ 	else
+ 	{
+ 		best = CRTC_Distance8(CRTCRegisters[0], hc);
+-		d = CRTC_Distance8(CRTCRegisters[0] >> 1, hc);			if (d < best) best = d;
++		if (CRTC_HALFLINE_DUE) { d = CRTC_Distance8(CRTCRegisters[0] >> 1, hc);	if (d < best) best = d; }
+ 		d = CRTC_Distance8(CRTCRegisters[2], hc);				if (d < best) best = d;
+ 		d = CRTC_Distance8(CRTC_InternalState.HStart, hc);		if (d < best) best = d;
+ 		d = CRTC_Distance8(CRTC_InternalState.HEnd, hc);		if (d < best) best = d;
+-- 
+2.50.0.windows.2
+

@@ -5,12 +5,12 @@ static FDD drive[2];
 
 FDD		*FDD_GetDrive(int DriveIndex)
 {
-	return &drive[DriveIndex];
+	return &drive[FDD_UNIT(DriveIndex)];
 }
 
 unsigned long FDD_GetFlags(int DriveIndex)
 {
-	return drive[DriveIndex].Flags;
+	return drive[FDD_UNIT(DriveIndex)].Flags;
 }
 
 

@@ -1,7 +1,7 @@
-From 6b1b2b5028a4ab80f39e674168f9465e4452e9e8 Mon Sep 17 00:00:00 2001
+From 6f1336234b675c0264a4cf6e1e731d3b7d2c62fe Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:58:58 +0000
-Subject: [PATCH 16/55] Paletted renderer: keep palette entry 0 black
+Date: Fri, 25 Dec 2026 19:42:53 +0000
+Subject: [PATCH 16/59] Paletted renderer: keep palette entry 0 black
 
 The paletted renderer draws blanking with entry 0 (Render_PaletteIndexBlack)
 and assumed it black, but entry 0 went to whichever colour was stored first.

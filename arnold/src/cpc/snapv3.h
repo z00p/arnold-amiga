@@ -39,5 +39,13 @@ void SnapshotV3_EndChunk();
 
 unsigned long SnapshotV3_CPCPlus_CalculateOutputSize();
 
+/* The last byte of a memory chunk counts when it stands for itself
+ * (NO_SNAPEND: as before) */
+#ifndef NO_SNAPEND
+#define SNAPV3_LAST(ch) || (ch)!=0x0e5
+#else
+#define SNAPV3_LAST(ch)
+#endif
+
 #endif
 

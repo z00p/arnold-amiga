@@ -1,7 +1,7 @@
-From 49d3b21d1bc1f596afc990432f3125be4cb9181d Mon Sep 17 00:00:00 2001
+From 25027468901ec6753754c227196de0264c811ba0 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:58:52 +0000
-Subject: [PATCH 01/55] Build the core on big-endian hosts (m68k)
+Date: Fri, 25 Dec 2026 19:42:48 +0000
+Subject: [PATCH 01/59] Build the core on big-endian hosts (m68k)
 
 cpcdefs.h defined CPC_LSB_FIRST unconditionally, so a big-endian build had
 byte-swapped words throughout. Leave it to the build system (-DCPC_LSB_FIRST

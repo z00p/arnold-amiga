@@ -1,7 +1,7 @@
-From a89df4ce891766431d1441bf6f2e92ad5f528872 Mon Sep 17 00:00:00 2001
+From d96f5929c7c0499f1a5f30eaa573d944da54cc85 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:01 +0000
-Subject: [PATCH 23/55] Plus: skip transparent sprite rows
+Date: Fri, 25 Dec 2026 19:42:56 +0000
+Subject: [PATCH 23/59] Plus: skip transparent sprite rows
 
 A hardware sprite row whose 16 pixels are all pen 0 is skipped, and the pixel
 loop stops at the sprite's edge. Pixel-exact; about 11% less sprite time.

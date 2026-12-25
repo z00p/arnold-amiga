@@ -1,7 +1,7 @@
-From 7abf0a1f5f36fa5b82434cbbcc53874ccc993fa7 Mon Sep 17 00:00:00 2001
+From 2515d02c8efc16521e0770a0a254a35049d609ea Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:58:54 +0000
-Subject: [PATCH 05/55] Speed-up F: HALT fast-forward
+Date: Fri, 25 Dec 2026 19:42:49 +0000
+Subject: [PATCH 05/59] Speed-up F: HALT fast-forward
 
 While the Z80 is halted, its cycles are batched up to the next CRTC event that
 can raise an interrupt instead of being stepped one NOP at a time.

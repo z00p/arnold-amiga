@@ -1,7 +1,7 @@
-From 4b6ffb895b26b9e987f8e1fce5e49190aab26a87 Mon Sep 17 00:00:00 2001
+From 8484c4865dd41c8df12ee43f85652ed9ec095f2a Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:13 +0000
-Subject: [PATCH 53/55] RTG display framework (rtgfw) for the AmigaOS host, MIT
+Date: Fri, 25 Dec 2026 19:43:08 +0000
+Subject: [PATCH 57/59] RTG display framework (rtgfw) for the AmigaOS host, MIT
  licence
 
 src/amiga/rtgfw: rtgfw, a small RTG (Picasso96 / CyberGraphX) display layer

@@ -2318,7 +2318,7 @@ void CPC_IOCatchUp(void);
 void CPCPlus_WriteMemoryWithASICRamEnabled(Z80_WORD Addr,Z80_BYTE Data)
 {
 #ifndef NO_ASICTIME
-	if (ASICTIME_ADDR(Addr)) { CPC_IOPre = Z80_WriteNop(Addr); CPC_IOCatchUp(); }
+	if (ASICTIME_ADDR(Addr)) { CPC_IOPre = Z80_WriteNop(Addr); CPC_IOCatchUp(); CPC_SPR_FLUSH() }
 #endif
 	/* Amiga port: ASIC registers (&6000-&7FFF: sprite position/size, palette,
 	 * split, scroll, DMA) may change what the CRTC draws next; sprite pixel
@@ -3148,7 +3148,7 @@ Z80_BYTE        Z80_DoIn(Z80_WORD Port)
 #ifndef NO_IOTIME_FIX
 	if (IOTIME_PORT_IN(Port)) CPC_IOCatchUp();
 #endif
-	if (CRTC_Pending) CRTC_Flush();   /* crtc.c deferred cells: the CRTC is up to date for reads */
+	CPC_IN_RUN(Port) if (CRTC_Pending) CRTC_Flush();   /* crtc.c deferred cells: the CRTC is up to date for reads */
 	switch (CPC_GetHardware())
 	{
 		case CPC_HW_CPC:

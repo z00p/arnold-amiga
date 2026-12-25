@@ -39,5 +39,11 @@ void			FDI_EmptyTrack(void);
 void			FDI_AddSector(CHRN *, int N, int Filler);
 void			FDI_SetDensity(int);
 
+/* fdi.c: the head may already be past the last sector (a format with fewer, or a side with fewer): NO_IDWRAP */
+#ifndef NO_IDWRAP
+#define FDI_PAST >=
+#else
+#define FDI_PAST ==
+#endif
 #endif
 

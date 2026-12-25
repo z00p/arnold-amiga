@@ -1,7 +1,7 @@
-From 218a83476433a589cd539ba3bc620fd3acfd4479 Mon Sep 17 00:00:00 2001
+From fcdd5fc1cc27327462b1fd8e375c8d7683bf1e28 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:04 +0000
-Subject: [PATCH 31/55] Monitor: 62-character line threshold and a horizontal
+Date: Fri, 25 Dec 2026 19:42:58 +0000
+Subject: [PATCH 31/59] Monitor: 62-character line threshold and a horizontal
  flywheel
 
 Pinball Dreams' 21st Century logo alternates 66- and 62-character lines. The

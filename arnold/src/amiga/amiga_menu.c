@@ -1216,7 +1216,7 @@ static int open_menu(struct SysMenu *m)
 	if (!g) { close_menu(); return 0; }
 	if (!make_menus(m)) { close_menu(); return 0; }
 	/* version, credit and build time (date and hh:mm) in the title bar */
-	sprintf(wintitle, "Arnold v2.5 for Amiga - core: Kevin Thacker - built %.6s %.4s %.5s", __DATE__, __DATE__ + 7, __TIME__);
+	sprintf(wintitle, "Arnold v2.6 for Amiga - core: Kevin Thacker - built %.6s %.4s %.5s", __DATE__, __DATE__ + 7, __TIME__);
 #ifndef NO_BIGMENU
 	if (Big_On) {   /* room at the left of the title bar for the big close gadget */
 		int n = Big_TitleWidth(OY) / (mscr->RastPort.Font ? mscr->RastPort.Font->tf_XSize : 8) + 1, l = strlen(wintitle);
@@ -1568,6 +1568,40 @@ static int menu_pick(struct SysMenu *m, struct MenuItem *item)
 
 void Sys_MenuClose(void) { close_menu(); }
 
+#ifdef MENUTEST   /* test builds (tools/next26/menuload_test.py): MENUTEST=L1,S2,C: what each menu does by itself, after 1 s */
+const char *Sys_MenuTest = "";
+static int menu_test(struct SysMenu *m)
+{
+	const char *p = Sys_MenuTest;
+	int c = p[0], n = c && p[1] >= '1' && p[1] <= '4' ? p[1] - '0' : 0, id = 0;
+	struct Menu *mn; struct MenuItem *it, *su;
+	if (!c) return SYS_MENU_QUIT;
+	Delay(50);
+	while (*p && *p != ',') p++;
+	Sys_MenuTest = *p ? p + 1 : p;
+	Sys_Log("menutest: %c%d, drives '%s' '%s'", c, n, m->diska, m->diskb);
+	switch (c) {
+	case 'L': id = M_SLOAD1 + n - 1; break;
+	case 'S': id = M_SSAVE1 + n - 1; break;
+	case 'X': id = M_SHOT; break;
+	case 'C': return m->can_continue ? SYS_MENU_CONTINUE : SYS_MENU_QUIT;
+	case 'P': return SYS_MENU_POWER;
+	case 'R': return SYS_MENU_RESET;
+	case 'E': set_string(G_DISKA, ""); return SYS_MENU_CONTINUE;   /* eject A, Continue */
+	case 'D': set_string(G_DISKA, "Arnold:B.dsk"); return -1;   /* disk B chosen, the menu goes on */
+	default: return SYS_MENU_QUIT;
+	}
+	/* the item itself, as picked */
+	for (mn = menustrip; mn; mn = mn->NextMenu)
+		for (it = mn->FirstItem; it; it = it->NextItem) {
+			if ((int)(ULONG)GTMENUITEM_USERDATA(it) == id) return menu_pick(m, it);
+			for (su = it->SubItem; su; su = su->NextItem) if ((int)(ULONG)GTMENUITEM_USERDATA(su) == id) return menu_pick(m, su);
+		}
+	Sys_Log("menutest: no such item");
+	return SYS_MENU_QUIT;
+}
+#endif
+
 int Sys_Menu(struct SysMenu *m)
 {
 	int result = SYS_MENU_QUIT, done, reopen;
@@ -1587,9 +1621,13 @@ int Sys_Menu(struct SysMenu *m)
 		if (Sys_MenuOpenedHook) { void (*h)(void) = Sys_MenuOpenedHook; Sys_MenuOpenedHook = NULL; h(); }
 		done = reopen = 0;
 		while (!done) {
+#ifdef MENUTEST
+			if ((result = menu_test(m)) >= 0) break;
+			Sys_Log("menutest: the menu went on"); result = SYS_MENU_QUIT; continue;
+#endif
 			WaitPort(mwin->UserPort);
 			while (!done && (msg = GT_GetIMsg(mwin->UserPort))) {
-				ULONG cls = msg->Class; UWORD code = msg->Code;
+				ULONG cls = msg->Class; UWORD code = msg->Code; MENU_QUAL
 				struct Gadget *gd = (struct Gadget *)msg->IAddress;
 				GT_ReplyIMsg(msg);
 				if (cls == IDCMP_CLOSEWINDOW) { result = SYS_MENU_QUIT; done = 1; }
@@ -1612,7 +1650,7 @@ int Sys_Menu(struct SysMenu *m)
 					/* Shortcuts (rawkeys): Help/C Continue, P Power ON, R Reset, Q Quit,
 					 * S Save Prefs, G Save for game, D RTG screen on/off, N next RTG scanlines, L Load cartridge, E Edit key map, K Keyboard picture, X Screenshot
 					 * (M RTG mode: Pick mode..., 29 Nov 2026). */
-					switch (code) {
+					MENU_KEY switch (code) {
 					case 0x5f: case 0x33: if (m->can_continue) { result = SYS_MENU_CONTINUE; done = 1; } break;
 					case 0x19: result = SYS_MENU_POWER; done = 1; break;
 					case 0x13: result = SYS_MENU_RESET; done = 1; break;

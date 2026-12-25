@@ -12,6 +12,7 @@ B14=10d2714   # main after 1.4: the core of 1.4 (the save state step takes this,
 B16=efd4be7   # main after 1.6: the black-pen step of 1.5 takes render5.c from here (sonic16 changes stay out of it)
 B18=0c985dc   # main after 1.8: the 1.8 steps take z80.c, arnold.c and cpc.c from here (1.9 changes stay out of them)
 B24=95642fa   # main after 2.4: the core steps up to 1.9 take their files from here (2.5 changes stay out of them)
+B25=f74e70b   # main after 2.5: the 2.5 steps take their files from here (2.6 changes stay out of them)
 cd ${SERIES_TREE:-$R}   # HEAD of this tree is what the series is made from (a release worktree: SERIES_TREE=<its path>)
 TRAILER="Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
@@ -529,7 +530,7 @@ as a test switch only: it moves the exit from HALT by one NOP against CPCEC.
 Normal builds are unchanged."
 
 # review of 2.4 (24 Dec 2026, 2.5)
-post HEAD arnold/src/cpc/tzxold.c
+post $B25 arnold/src/cpc/tzxold.c
 commit "Tape: Direct Recording blocks, damaged and unusual files" "Block 0x15 (Direct Recording) had an empty handler; it now plays. Pulses of
 zero length divided by zero, and pulses over 57344 T-states overflowed; a loop
 longer than 255 blocks never ended; jumps back were read as unsigned; blocks
@@ -537,7 +538,7 @@ and lengths past the end of the file were read. A file with no block to play
 no longer loops for ever. Real tapes load as before, to the byte of RAM.
 NO_TAPESAFE restores the old behaviour."
 
-post HEAD arnold/src/cpc/audioevent.c
+post $B25 arnold/src/cpc/audioevent.c
 commit "Sound: keep events at the end of a sample; bound the Digiblaster buffer" "A sound event left over at a sample's end could block or lose those after
 it: 3000 frames of Ghosts'n Goblins GX lost 1767. Events now play in order and
 none are lost (NO_EVKEEP). Digiblaster_Update filled every sample since the
@@ -545,19 +546,53 @@ last block, past the end of the buffer when sound was switched on after
 playing without it (NO_DIGIBOUND). The samples in a block stay the host's when
 a state is loaded (NO_STATESAMPLES)."
 
-post HEAD arnold/src/cpc/diskimage/dskwrite.c arnold/src/cpc/diskimage/dskwrite.h
+post $B25 arnold/src/cpc/diskimage/dskwrite.c arnold/src/cpc/diskimage/dskwrite.h
 commit "Disks: DskWrite_SameDisk, is this file the disk in the drive?" "A save state holds its disks and names their files. The name alone does not
 say it is the same disk (many games have a Disk1.dsk), so a host can ask
 before it writes the state's disk over the file: at least half of the file's
 sectors that are not blank must be the same."
 
-post HEAD arnold/src/cpc
+post $B25 arnold/src/cpc
 commit "Power ON: nothing left of the last game; cartridges with missing blocks" "ASIC_Reset cleared the soft scroll register but not the renderer's copy, so a
 game started after another one could be drawn up to 15 pixels to the side. The
 ASIC palette, the CRTC's and Gate Array's internal state, the DMA channels and
 the Z80's I and R were left as well. CPC_PowerCycleMemory now clears them
 (NO_COLDCHIPS). A cartridge with 1, 3 or scattered blocks left NULL pages, and
 one with no chunk at all was read past its end (NO_CARTGAPS)."
+
+# 2.6 (24 Dec 2026)
+post HEAD arnold/src/cpc/z80
+commit "Z80: carry, sign and half carry flags; the return address in interrupt mode 0" "IN r,(C) keeps the carry. BIT 7 of a byte in memory sets the sign flag. ADD,
+ADC and SBC of register pairs and CPI and CPD give the half carry (and bits 5
+and 3). Checked against a model of the Z80's flags: no opcode differs any
+more. NO_Z80FLAGS restores the old flags. An interrupt in mode 0 runs the
+RST or CALL on the bus and now returns to the next instruction, not one or
+three bytes past it (NO_IM0RET). z80.h also gets the defines the next patch
+uses."
+
+post HEAD arnold/src/cpc/asic.c arnold/src/cpc/asic.h arnold/src/cpc/cpc.c arnold/src/cpc/cpc.h arnold/src/cpc/crtc.c
+commit "Plus: the run-based CRTC draws exactly what the per-cycle one does; DMA pauses" "An IN from a port that writes to the CRTC or the Gate Array ends the quiet run
+(NO_INRUN), and cells before a sprite pixel write are drawn before it
+(NO_SPRFLUSH). 26 cartridges over 2500 frames now equal a build with NO_E; 4
+differed. Three savings, each exact: the middle of a line is an event only when
+it changes the VSYNC flag (NO_HALFSKIP), the sprites' column mask is kept while
+the sprites on the line stay the same (NO_KEEPMASK), and the copies of the DMA
+status are written as longs (NO_DCSRLONG). Sound DMA: PAUSE 0 is no pause and
+PAUSE 1 lasts one step of the prescaler (NO_DMAPAUSE); &6C0C-&6C0E belong to no
+channel (NO_DMACH3)."
+
+post HEAD arnold/src/cpc/tzxold.c arnold/src/cpc/cassette.h
+commit "Tape: steps that end nothing are played in one go" "The tape moved in steps of 4 T-states. Steps that cannot end the pulse or the
+pause being played only add up, so they are now done in one go; the step that
+ends it is an ordinary one, so the result is the same. NO_TAPEBATCH takes them
+one at a time."
+
+post HEAD arnold/src/cpc/fdd.c arnold/src/cpc/fdd.h arnold/src/cpc/fdi.c arnold/src/cpc/fdi.h arnold/src/cpc/snapv3.c arnold/src/cpc/snapv3.h
+commit "Disks: drives 2 and 3, a track with fewer sectors; the last byte of a snapshot" "The CPC has only the first drive select line, so drives 2 and 3 are 0 and 1;
+they read past the drive table (NO_DRIVE23). A track formatted with fewer
+sectors could leave the head past the last one for good (NO_IDWRAP). The last
+byte of a memory chunk in a v3 snapshot was left out when it stood for itself
+(NO_SNAPEND)."
 
 post HEAD arnold/src/cpc
 commit "Core: remaining changes" "Small changes made after the fixes above."

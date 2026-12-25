@@ -121,7 +121,7 @@ unsigned long	FDI_GetNextID(CHRN *pCHRN)
 		fdi.drive->CurrentIDIndex++;
 
 		/* beyond last sector of this track? */
-		if (fdi.drive->CurrentIDIndex==SPT)
+		if (fdi.drive->CurrentIDIndex FDI_PAST SPT)
 		{
 			/* yes, reset id */
 

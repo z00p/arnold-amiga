@@ -1,7 +1,7 @@
-From 612094fe38b4939f06cdbed6748744aa88a4d9ae Mon Sep 17 00:00:00 2001
+From 30b666d5c963149dd80a5436e02c78554e84a275 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:04 +0000
-Subject: [PATCH 32/55] Tape: pause timing at 4 MHz; accessors for a host
+Date: Fri, 25 Dec 2026 19:42:59 +0000
+Subject: [PATCH 32/59] Tape: pause timing at 4 MHz; accessors for a host
 
 The TZX player scales pulse lengths to the CPC's 4 MHz, but converted pauses
 at the Spectrum's 3500 T-states a millisecond, so every pause was 12.5% short.

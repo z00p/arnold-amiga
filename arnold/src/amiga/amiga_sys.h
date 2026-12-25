@@ -308,4 +308,43 @@ void Sys_LogStart(int argc);        /* the first line: machine, memory, start mo
 void Sys_Log(const char *fmt, ...);
 void Sys_LogClose(void);
 
+/* host_amiga.c, 2.6 (24 Dec 2026). NO_STATEID: end of file there. NO_HOST26: the second joystick's directions start
+ * afresh after the menu as the first's do; F1-F4 let go while an Amiga key is down are let go on the CPC too;
+ * the menu's letter keys and Help act on a press, not on its repeats */
+#ifndef NO_STATEID
+#define STATE_IDENT(m) state_ident(m);
+#define STATE_FWD static void state_ident(const char *m); static void state_path(int slot, char *out); static void state_find(int slot, char *out);
+#define STATE_OLDPATH state_oldpath
+#define STATE_FIND state_find
+#else
+#define STATE_IDENT(m)
+#define STATE_FWD
+#define STATE_OLDPATH state_path
+#define STATE_FIND state_path
+#endif
+#if !defined(NO_HOST26) && !defined(NO_PAD2)
+#define JOY2_FILE static unsigned joy2_prev;
+#define JOY2_BLOCK
+#define JOY2_RESET joy2_prev = 0;
+#else
+#define JOY2_FILE
+#define JOY2_BLOCK static unsigned joy2_prev;
+#define JOY2_RESET
+#endif
+#ifndef NO_HOST26
+#define HK_DOWN if (down)
+#define MENU_QUAL UWORD qual = msg->Qualifier;
+#define MENU_KEY if (!(qual & 0x0200))   /* IEQUALIFIER_REPEAT */
+#else
+#define HK_DOWN
+#define MENU_QUAL
+#define MENU_KEY
+#endif
+/* amiga_joy.c, end of file */
+#ifndef NO_PADQUICK
+unsigned Sys_PadQuick(void);
+#define PAD_QUICK if (Sys_PadType && Sys_JoyPortOnly) m |= Sys_PadQuick(); else
+#else
+#define PAD_QUICK
+#endif
 #endif

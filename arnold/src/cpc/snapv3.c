@@ -198,7 +198,7 @@ void	SnapshotV3_HandleChunk(RIFF_CHUNK *pCurrentChunk,unsigned long Size)
 				++pChunkData;
 				nChunkLength--;
 
-				if (nChunkLength!=0)
+				if (nChunkLength!=0 SNAPV3_LAST(ch))
 				{
 					/* possible repetition of a byte */
 					if (ch==0x0e5)

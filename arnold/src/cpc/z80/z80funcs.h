@@ -572,7 +572,7 @@ static void CPI(void)
         Result = R.AF.B.h - R.TempByte;
         
         Z80_FLAGS_REG = Z80_FLAGS_REG | Z80_SUBTRACT_FLAG;
-        SET_ZERO_SIGN(Result);
+        SET_ZERO_SIGN(Result); Z80_CP_H(Result)
 
         R.HL.W++;
         R.BC.W--;
@@ -594,7 +594,7 @@ static void CPD(void)
         Result = R.AF.B.h - R.TempByte;
         
         Z80_FLAGS_REG = Z80_FLAGS_REG | Z80_SUBTRACT_FLAG;
-        SET_ZERO_SIGN(Result);
+        SET_ZERO_SIGN(Result); Z80_CP_H(Result)
 
         R.HL.W--;
         R.BC.W--;

@@ -279,7 +279,7 @@ unsigned Sys_ReadJoystick(void)
 	if (j & 0x0200) m |= SYS_JOY_LEFT;
 	if (((j >> 1) ^ j) & 0x0001) m |= SYS_JOY_DOWN;
 	if (((j >> 9) ^ (j >> 8)) & 0x0001) m |= SYS_JOY_UP;
-	if (Sys_PadType) {
+	PAD_QUICK if (Sys_PadType) {
 #ifndef NO_CD32KIT
 		unsigned b = read_cd32_buttons(Sys_PadType == 2);
 #else
@@ -332,3 +332,18 @@ unsigned Sys_ReadJoystick(void)
 	}
 	return m | ll_bits;
 }
+
+#ifndef NO_PADQUICK
+/* 24 Dec 2026 (2.6): the read again at the game's read, up to 4 a frame, takes only the directions and fire 1 of a
+ * CD32 pad. Between two full reads pin 5 is high, so the pad is a plain joystick with red on the fire line: one CIA
+ * read instead of the ~0.6 ms with interrupts off that the seven buttons take. Fire 2 (blue, yellow, green) stays as
+ * the frame's full read had it. NO_PADQUICK: a full read each time. */
+unsigned Sys_PadQuick(void)
+{
+	unsigned b = joy_last_raw[1], m = 0;
+	if ((b & 0x7F) == 0x7F) return SYS_JOY_FIRE2;   /* all 7: a plain pad with fire 2 held, as in the full read */
+	if (!(ciaa.ciapra & 0x80)) m |= SYS_JOY_FIRE1;
+	if (b & (0x01 | 0x04 | 0x08)) m |= SYS_JOY_FIRE2;
+	return m;
+}
+#endif

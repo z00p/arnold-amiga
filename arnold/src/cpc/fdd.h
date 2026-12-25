@@ -74,4 +74,10 @@ void	FDD_PerformStep(unsigned long DriveIndex, signed int StepDirection);
 /* NO_DSK80 (define): drive A stays a 43-track 3" drive whatever the image. */
 void	FDD_FitDiskTracks(int DriveIndex, int DiskTracks);
 
+/* fdd.c: the CPC has only the first drive select line, so drives 2 and 3 are 0 and 1 (NO_DRIVE23: past the table) */
+#ifndef NO_DRIVE23
+#define FDD_UNIT(n) ((n) & 1)
+#else
+#define FDD_UNIT(n) (n)
+#endif
 #endif

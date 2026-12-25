@@ -1,7 +1,7 @@
-From 981019296d73f01f4679d0ac87a9447d37b1a47d Mon Sep 17 00:00:00 2001
+From a141fed8a1f049f1e7c443814680b0fc70a10ce0 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:03 +0000
-Subject: [PATCH 29/55] Disk drives: an 80-track image gets an 80-track drive
+Date: Fri, 25 Dec 2026 19:42:58 +0000
+Subject: [PATCH 29/59] Disk drives: an 80-track image gets an 80-track drive
 
 Drive A is a 43-track 3" drive, so the head stopped at track 42 on 80-track
 (3.5") images: Pinball Dreams' Beat Box and Nightmare tables never loaded

@@ -232,7 +232,7 @@ int Sys_AudioOpen(int period, int samples, int audint)
 	aud_open = 1;
 	for (c = 0; c < 2; c++) for (b = 0; b < ABUFS; b++) {
 		aud_buf[c][b] = AllocMem(aud_n, MEMF_CHIP | MEMF_CLEAR);
-		if (!aud_buf[c][b]) { Sys_Log("audio: no chip RAM for buffers"); Sys_AudioClose(); return 0; }
+		if (!aud_buf[c][b]) { Sys_Log("audio: no chip RAM for buffers"); AUD_UNHOOKED Sys_AudioClose(); return 0; }
 	}
 	custom.aud[0].ac_per = period; custom.aud[1].ac_per = period;
 	custom.aud[0].ac_vol = 64;     custom.aud[1].ac_vol = 64;

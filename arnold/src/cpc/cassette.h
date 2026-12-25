@@ -35,5 +35,12 @@ void	TapeAudio_Reset(void);   /* forget the clock and the level (the option was 
 void	TapeAudio_Mix(unsigned short *s16, int samples);
 
 
+/* tzxold.c: tape steps done in one go (NO_TAPEBATCH: one at a time) */
+#ifndef NO_TAPEBATCH
+int TapeImage_Batch(int n);
+#define TAPE_BATCH(i, n) { int k = TapeImage_Batch((n) - (i)); if (k > 0) { i += k - 1; continue; } }
+#else
+#define TAPE_BATCH(i, n)
+#endif
 #endif
 

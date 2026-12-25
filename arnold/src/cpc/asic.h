@@ -342,4 +342,22 @@ unsigned char	*Cartridge_MissingPage(int Page, int CartSizeInBlocks);
 #define CARTRIDGE_MISSING(i, size) CartridgeBlocks[(i) & ((size)-1)]
 #endif
 
+/* asic.c: the sixteen copies of the DMA status register, four at a time (NO_DCSRLONG: one at a time) */
+#ifndef NO_DCSRLONG
+#define DCSR_FILL(i, p, d) { unsigned int *l = (unsigned int *)(p), v = (d) * 0x01010101U; l[0] = v; l[1] = v; l[2] = v; l[3] = v; i = -1; } for (; i>=0; i--)
+#else
+#define DCSR_FILL(i, p, d) for (i=15; i>=0; i--)
+#endif
+/* asic.c, sound DMA. PAUSE 0 is no pause (it was a very long one) and PAUSE 1 lasts one step of the prescaler
+ * (it did nothing): NO_DMAPAUSE. &6C0C-&6C0E belong to no channel (they changed channel 0's state): NO_DMACH3. */
+#ifndef NO_DMAPAUSE
+#define DMA_PAUSES(n) (n)!=0
+#else
+#define DMA_PAUSES(n) (n)-1!=0
+#endif
+#ifndef NO_DMACH3
+#define DMA_CHECK3(c) if ((c) == 3) return;
+#else
+#define DMA_CHECK3(c)
+#endif
 #endif

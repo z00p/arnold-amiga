@@ -1,16 +1,16 @@
-Arnold for Amiga 2.5 - patch set and Amiga build
+Arnold for Amiga 2.6 - patch set and Amiga build
 ================================================
-24 December 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
+25 December 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
 
 This package holds the changes made to Arnold while porting it to 68k AmigaOS 3.x (AGA),
 as patches against the upstream source, plus a ready-to-run Amiga build.
 
-  patches/   55 patches (git format-patch) against rofl0r's GitHub mirror of Arnold,
+  patches/   59 patches (git format-patch) against rofl0r's GitHub mirror of Arnold,
              https://github.com/rofl0r/arnold, master at e5dce08
              ("fix prototype of LoadFile()", 4 Sep 2026)
   amiga/     the Amiga build: drawer Arnold with the program, icons, presets, the Plus
              system cartridge and a user README
-  source/    the complete source of this build (the upstream tree with all 55 patches
+  source/    the complete source of this build (the upstream tree with all 59 patches
              applied), for the GPL
 
 
@@ -20,9 +20,9 @@ Applying the patches
   git checkout e5dce08
   git am /path/to/patches/*.patch
 
-Each patch stands on its own and builds. Patches 1-52 touch only the core (src/cpc;
-38 also adds savestate.o to src/objects.mak); 53 adds the RTG display framework
-(src/amiga/rtgfw, MIT licence), 54 adds src/amiga and 55 adds src/headless. The core changes are all marked "Amiga port"
+Each patch stands on its own and builds. Patches 1-56 touch only the core (src/cpc;
+38 also adds savestate.o to src/objects.mak); 57 adds the RTG display framework
+(src/amiga/rtgfw, MIT licence), 58 adds src/amiga and 59 adds src/headless. The core changes are all marked "Amiga port"
 in comments, and every behaviour change can be switched off with a define (below).
 
 
@@ -249,6 +249,29 @@ Monitor and tape:
        (the VSYNC bit, keyboard and joystick, tape, the sound chip) now are too: a
        game polling the VSYNC bit saw it 4 NOPs late before.
 
+2.6:
+
+ 0053  Z80: carry, sign and half carry flags; the return address in interrupt mode 0
+                                                             NO_Z80FLAGS, NO_IM0RET
+       IN r,(C) keeps the carry, BIT 7 of a byte in memory sets the sign, and 16-bit ADD,
+       ADC and SBC and CPI and CPD give the half carry. An interrupt in mode 0 returns to
+       the next instruction.
+ 0054  Plus: the run-based CRTC draws exactly what the per-cycle one does; DMA pauses
+              NO_INRUN, NO_SPRFLUSH, NO_HALFSKIP, NO_KEEPMASK, NO_DCSRLONG, NO_DMAPAUSE,
+              NO_DMACH3
+       An IN that writes to the CRTC or the Gate Array ends the quiet run, and cells before
+       a sprite pixel write are drawn before it. Three savings that change nothing drawn.
+       Sound DMA: PAUSE 0 is no pause, PAUSE 1 lasts one step of the prescaler.
+ 0055  Tape: steps that end nothing are played in one go               NO_TAPEBATCH
+ 0056  Disks: drives 2 and 3, a track with fewer sectors; the last byte of a snapshot
+                                            NO_DRIVE23, NO_IDWRAP, NO_SNAPEND
+
+The new host code is in 0058 (0054 in 2.5): save states are named after the game file's
+CRC-32 as well as its name (NO_STATEID); a state loaded from the menu leaves the menu open
+(NO_LOADSTAY); the second read of a CD32 pad in a frame takes one CIA read (NO_PADQUICK);
+and small fixes to the menu keys, pad 2 and the sound set-up (NO_HOST26). The numbers
+0053-0055 in the 2.5 and older notes below are 0057-0059 now.
+
 2.5 (fixes from a review of the whole code):
 
  0049  Tape: Direct Recording blocks, damaged and unusual files      NO_TAPESAFE
@@ -351,6 +374,12 @@ How it was tested
   VSYNC probes now match exactly. Over 1500 frames, patch 46 changes 9 of 81 cartridges
   (all in their sound) and patch 47 moves the timing of 62; both checked in play on
   an A1200. With NO_PRI_CLEAR and NO_PPI_IOTIME the build matches 1.8 on all 81.
+- 2.6: with every define above on, the program is 2.5's byte for byte but the version
+  strings. 26 cartridges over 2500 frames draw the same pictures as a build with NO_E
+  (per-cycle CRTC); in 2.5 four of them had wrong frames. 57 regression runs give 2.5's
+  pictures and sound. Four real tapes load to the same pictures. On an A1200 (PiStorm32,
+  RTG, Paula) the work for a frame falls from 8.76 to 8.31 ms in Sonic GX and from 6.24
+  to 6.06 ms in Puzzle Bobble.
 - 2.5: with NO_STARTSTATE, NO_STATESAMPLES, NO_DIGIBOUND, NO_COLDCHIPS, NO_CARTGAPS,
   NO_EVKEEP, NO_TAPESAFE, NO_SAMEDISK, NO_SAFEFILES, NO_WBRETRY and NO_CHKABORT the
   program is 2.4's byte for byte but the version strings. Fixes on, 19 cartridges over
@@ -396,10 +425,10 @@ Amiga build
 See amiga/Arnold/README.txt. In short: CPC 6128 Plus / GX4000 cartridges (.cpr), disks
 (.dsk, with the system cartridge's BASIC and AMSDOS) and snapshots (.sna). It needs a
 68040 or better (PiStorm/Emu68 or a 68040/68060 card) and AGA or an RTG card, with sound
-through Paula or AHI. Help opens the menu. New in 2.5: fixes for
-save states, disk changes and settings that could be lost, tapes and sound. 2.3
-brought: Auto-start disks (Power ON with a
-disk in drive A types RUN" or |CPM); file requesters that list only their own kind of
+through Paula or AHI. Help opens the menu. New in 2.6: games whose
+files have the same name keep separate save states, a state loaded from the menu leaves the
+menu open, and each frame takes a little less work. 2.3 brought: Auto-start disks
+(Power ON with a disk in drive A types RUN" or |CPM); file requesters that list only their own kind of
 file, with a Pattern field, opening first in the carts, disks and tapes drawers; Joy
 port and Mouse port in the menu; a Sound menu (Paula or AHI in any AHI mode, on the AGA
 and RTG screens; the HDMI sound item is now Sound Output AHI); Hires screen, Frame skip

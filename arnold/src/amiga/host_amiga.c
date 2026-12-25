@@ -434,7 +434,7 @@ void Host_DoDriveLEDIndicator(int Drive, BOOL State) {}
 void Host_SetDirectory(char *d) {}
 unsigned long Host_GetCurrentTimeInMilliseconds(void) { return Sys_Millis(); }
 
-static unsigned joy_prev;
+static unsigned joy_prev; JOY2_FILE
 
 /* Keyboard as joystick (16 Oct 2026). joykeys: 0 = off (the keyboard is the CPC
  * keyboard; Right Alt is fire 2; Space is only the CPC Space since 15 Dec 2026, NO_SPACEFIRE:
@@ -545,7 +545,7 @@ static void host_key(int code, int down, int qual)
 	if (code == 0x66 || code == 0x67) amiga_held[code - 0x66] = down;
 	if (code >= 0x50 && code <= 0x53) {
 		int l = (qual & QUAL_LCOMMAND) || amiga_held[0], r = (qual & QUAL_RCOMMAND) || amiga_held[1];
-		if (l || r) { if (down) hk_request = (code - 0x50 + 1) | (l ? 0 : 0x100); return; }   /* not for the CPC */
+		if (l || r) { if (down) hk_request = (code - 0x50 + 1) | (l ? 0 : 0x100); HK_DOWN return; }   /* not for the CPC */
 	}
 	if (remap_on && remap_key[code] >= 0) { if (down) CPC_SetKey(remap_key[code]); else CPC_ClearKey(remap_key[code]); return; }
 	if (joykey(code, down)) return;
@@ -586,7 +586,7 @@ static void joy_apply(void)
 		 * 6 5 R T G F, wired to the same matrix lines as those keys on a real CPC); only the bits that
 		 * changed, as above */
 		static const int jk2[6] = { CPC_JOY1_UP, CPC_JOY1_DOWN, CPC_JOY1_LEFT, CPC_JOY1_RIGHT, CPC_JOY1_FIRE1, CPC_JOY1_FIRE2 };
-		static unsigned joy2_prev;
+		JOY2_BLOCK
 		unsigned j2 = Sys_Pad2Bits, d2 = j2 ^ joy2_prev;
 		if (d2) {
 			if (keylog) { fprintf(keylog, "joy2 %02x raw %08lx\n", j2, Sys_JoyRaw(0)); fflush(keylog); }
@@ -1218,11 +1218,11 @@ static int load_cpc_roms(int model)
 }
 
 /* ---- Save states (1.4, 28 Oct 2026; cpc/savestate.c) ----------------------
- * PROGDIR:States/<game>.<slot>.sna (the drawer is made when missing), <game> the
+ * PROGDIR:States/<game>.<id>.<slot>.sna (2.6, end of file; before: <game>.<slot>.sna; the drawer is made when missing), <game> the
  * file part, without its extension, of the cartridge (or disk A / tape for a
  * disk or tape game, as game settings use) the machine was powered on with.
  * Saved from the menu (Project > Save state) or with Left Amiga + F1-F4 while
- * playing; loaded with Project > Load state (straight back into the game) or
+ * playing; loaded with Project > Load state (2.6: the menu stays, Continue plays it) or
  * Right Amiga + F1-F4. A state is for the same machine model and cartridge;
  * disks and tapes it needs are named in the refusal. Disks with changes not
  * written back, or written back since they went in, are kept in the state. */
@@ -1230,7 +1230,7 @@ static const char *file_part(const char *p) { const char *f = p, *q; for (q = p;
 static char state_game[SYS_PATH], state_cart[SYS_PATH];
 static char state_note[320];          /* the last state action, for the menu's status line (or a requester) */
 static unsigned char *state_buf;      /* the file a menu load has checked */
-static unsigned long state_len;
+static unsigned long state_len; STATE_FWD
 static void state_poweron(void)
 {
 	const char *m = game_media(), *f = m, *p;
@@ -1241,16 +1241,16 @@ static void state_poweron(void)
 	if (dot && dot != state_game) *dot = 0;
 	if (!state_game[0]) strcpy(state_game, "Arnold");
 	strncpy(state_cart, menu.cart, SYS_PATH - 1);
-	disk_written[0] = disk_written[1] = 0;
+	disk_written[0] = disk_written[1] = 0; STATE_IDENT(m)
 }
-static void state_path(int slot, char *out) { sprintf(out, "PROGDIR:States/%.200s.%d.sna", state_game, slot); }
+static void STATE_OLDPATH(int slot, char *out) { sprintf(out, "PROGDIR:States/%.200s.%d.sna", state_game, slot); }
 /* the slot labels for the Project menu: whether each one holds a state of this game */
 static void state_labels(void)
 {
 	int i;
 	for (i = 0; i < SYS_STATE_SLOTS; i++) {
 		char p[SYS_PATH + 32]; FILE *f;
-		state_path(i + 1, p);
+		STATE_FIND(i + 1, p);
 		f = menu.can_continue ? fopen(p, "rb") : NULL;
 		if (f) { long n; fseek(f, 0, SEEK_END); n = ftell(f); fclose(f); sprintf(menu.state_label[i], "Slot %d (%ld KB)", i + 1, (n + 1023) / 1024); }
 		else sprintf(menu.state_label[i], "Slot %d%s", i + 1, menu.can_continue ? " (empty)" : "");
@@ -1327,7 +1327,7 @@ static int state_read(int slot)
 {
 	char path[SYS_PATH + 32];
 	free(state_buf); state_buf = NULL; state_len = 0;
-	state_path(slot, path);
+	STATE_FIND(slot, path);
 	if (Host_LoadFile(path, &state_buf, &state_len)) return 1;
 	snprintf(state_note, sizeof state_note, "Slot %d has no state of %.50s", slot, state_game);
 	return 0;
@@ -1344,6 +1344,9 @@ static int state_check(int slot)
 #ifndef NO_STARTSTATE
 #define STATE_FILE (-1)   /* load_state's "slot": the .sna given at start (icon, Shell, Lupa) */
 static char state_file[SYS_PATH];
+#endif
+#ifndef NO_LOADSTAY
+static int menu_loaded;   /* a state loaded in the menu, not played yet: the picture and its colours are the old ones */
 #endif
 /* load state_buf (read by state_read / state_check) */
 static int load_state(int slot)
@@ -1402,7 +1405,7 @@ static int load_state(int slot)
 	if (slot == STATE_FILE) CPC_ClearKeyboard(); else
 #endif
 	if (!script_on) CPC_ClearKeyboard();
-	kb_joy = 0; joy_prev = 0;
+	kb_joy = 0; joy_prev = 0; JOY2_RESET
 #ifndef NO_STARTSTATE
 	if (slot == STATE_FILE) snprintf(state_note, sizeof state_note, "Loaded state %.60s", file_part(state_file));
 	else
@@ -1567,7 +1570,7 @@ static int open_emulation(void)
 	 * released in the menu, which kept its bit in kb_joy (the real joystick's
 	 * same direction then did nothing until that key was tapped again);
 	 * joy_prev 0: the next frame sets whatever is really held */
-	kb_joy = 0; joy_prev = 0;
+	kb_joy = 0; joy_prev = 0; JOY2_RESET
 	/* an Amiga key let go in the menu never reached host_key: not held any more (else F1
 	 * would be taken as a save state hotkey) */
 	amiga_held[0] = amiga_held[1] = 0; hk_request = 0;
@@ -1791,6 +1794,9 @@ int main(int argc, char **argv)
 			else if (!kwcmp(argv[i], "TALL")) tall = 1;
 			else if (!kwcmp(argv[i], "WIDE")) wide = 1;
 			else if (!kwcmp(argv[i], "MENU")) want_menu = 1;
+#ifdef MENUTEST
+			else if (!kwncmp(argv[i], "MENUTEST=", 9)) { extern const char *Sys_MenuTest; Sys_MenuTest = argv[i] + 9; }
+#endif
 			else if (!kwncmp(argv[i], "HELPAFTER=", 10)) help_after = atol(argv[i] + 10);
 			else if (!kwncmp(argv[i], "HELPEVERY=", 10)) help_after = help_every = atol(argv[i] + 10);
 			else if (!kwncmp(argv[i], "P=", 2)) ;
@@ -1933,8 +1939,15 @@ int main(int argc, char **argv)
 #endif
 			{ extern unsigned long Sys_AudioIrqs(void); Sys_Log("menu action %d (audio interrupts so far %lu)", action, Sys_AudioIrqs()); }
 			/* on an RTG menu, Save Prefs / Save for game / Forget / Screenshot keep its screen up (the next menu opens in front of it) */
-			if (action != SYS_MENU_POWER && action != SYS_MENU_RESET && action != SYS_MENU_CONTINUE && action != SYS_MENU_LOADSTATE
-			 && !(Sys_MenuOnRtg() && (action == SYS_MENU_SAVE || action == SYS_MENU_SAVEGAME || action == SYS_MENU_FORGETGAME || action == SYS_MENU_SHOT || action == SYS_MENU_SAVESTATE))) Sys_MenuClose();
+			if (action != SYS_MENU_POWER && action != SYS_MENU_RESET && action != SYS_MENU_CONTINUE
+#ifdef NO_LOADSTAY
+			 && action != SYS_MENU_LOADSTATE
+#endif
+			 && !(Sys_MenuOnRtg() && (action == SYS_MENU_SAVE || action == SYS_MENU_SAVEGAME || action == SYS_MENU_FORGETGAME || action == SYS_MENU_SHOT || action == SYS_MENU_SAVESTATE
+#ifndef NO_LOADSTAY
+			  || action == SYS_MENU_LOADSTATE
+#endif
+			 ))) Sys_MenuClose();
 			if (action == SYS_MENU_QUIT) break;
 			if (!menu.game_prefs) { strcpy(global_remap, remap_str); global_sound = menu.sound; global_hires = menu.hires; global_joykeys = joykeys; global_tall = menu.tall; global_wide = menu.wide; global_rtg = menu.rtg; global_diskwrite = menu.diskwrite; global_fasttape = menu.fasttape; global_tapesound = menu.tapesound; global_scan = menu.scan; global_autotape = menu.autotape;
 #ifndef NO_AUTODISK
@@ -1944,11 +1957,19 @@ int main(int argc, char **argv)
 			if (action == SYS_MENU_SAVE) { int gs = menu.sound, gh = menu.hires, gt = menu.tall, gw = menu.wide, gr = menu.rtg; if (menu.game_prefs) { menu.sound = global_sound; menu.hires = global_hires; menu.tall = global_tall; menu.wide = global_wide; menu.rtg = global_rtg; } else global_joykeys = joykeys; prefs_save(); menu.sound = gs; menu.hires = gh; menu.tall = gt; menu.wide = gw; menu.rtg = gr; continue; }
 			if (action == SYS_MENU_SAVEGAME) { game_prefs_save(); continue; }
 			if (action == SYS_MENU_FORGETGAME) { game_prefs_forget(); continue; }
+#ifndef NO_LOADSTAY
+			if (action == SYS_MENU_SHOT && menu_loaded) { strcpy(menu.status, "Screenshot: Continue first (a state was just loaded)."); continue; }
+#endif
 			if (action == SYS_MENU_SHOT) { screenshot(); continue; }
 			if (action == SYS_MENU_SAVESTATE) { save_state(menu.state_slot); continue; }
 			if (action == SYS_MENU_LOADSTATE) {
+#ifndef NO_LOADSTAY
+				/* checked first (nothing changes), then loaded here; the menu stays and Continue plays it
+				 * (z00p, 25 Dec 2026), as after Help: opening the screen sets the renderer up again */
+#else
 				/* checked first (nothing changes), loaded once the emulation screen is up:
 				 * opening it resets the renderer, which the state then sets as it was */
+#endif
 				if (!menu.can_continue) { strcpy(state_note, "Load state: Power ON the game first."); continue; }
 				if (!state_check(menu.state_slot)) {
 					/* the reason can be long (which disk, which cartridge): a requester */
@@ -1956,7 +1977,23 @@ int main(int argc, char **argv)
 					state_note[0] = 0;
 					continue;
 				}
+#ifndef NO_LOADSTAY
+				if (!load_state(menu.state_slot)) {   /* checked, so this is rare: the machine is as it was */
+					Sys_MenuError(state_note);
+					state_note[0] = 0;
+					continue;
+				}
+				/* the drives and the deck as the state has them, not as last chosen in the menu:
+				 * a disk or tape chosen from now on goes in at Continue */
+				strcpy(menu.diska, disk_in[0]); strcpy(menu.diskb, disk_in[1]); strcpy(menu.tape, tape_in);
+				menu.tape_rewind = 0;
+				menu_loaded = 1;
+				sprintf(menu.status, "Loaded state %d: Continue plays it.", menu.state_slot);
+				state_note[0] = 0;
+				continue;
+#else
 				pending_load = menu.state_slot;
+#endif
 			}
 			if (action == SYS_MENU_POWER && !power_on()) continue;
 			if (action == SYS_MENU_RESET) { if (!menu.can_continue && !power_on()) continue; CPC_Reset(); }
@@ -1999,6 +2036,9 @@ int main(int argc, char **argv)
 			}
 		}
 		menu.can_continue = 1;
+#ifndef NO_LOADSTAY
+		menu_loaded = 0;
+#endif
 		Sys_Log("running");
 		CPCEmulation_Run();                 /* returns when Help is pressed (or a script QUIT) */
 		/* save state hotkeys: done here, between two frames, and the game goes on */
@@ -2108,5 +2148,38 @@ static void sound_report(void)
 		menu.ahifail = 1;
 	}
 	Sys_Log("%s", menu.status);
+}
+#endif
+
+#ifndef NO_STATEID
+/* 2.6 (24 Dec 2026): games whose files have the same name (Disk1.dsk) have their own states. The name carries the
+ * CRC-32 of the file the machine was powered on with; of a disk that a game has written to, the untouched original's
+ * (<disk>.bak, as Games.db does), so the id never changes. The game's name is cut to 15 characters: 30 in all, what
+ * an FFS disk keeps. A slot without such a file still shows and loads the state that 2.5 or older saved there; a new
+ * one is saved beside it, never over it. No id (the file can't be read): the old name. */
+static unsigned long state_id;
+static int state_id_ok;
+static void state_ident(const char *m)
+{
+	char bak[SYS_PATH + 8];
+	FILE *f;
+	state_id_ok = 0;
+	if (!m[0]) return;
+	sprintf(bak, "%.*s.bak", SYS_PATH - 1, m);
+	f = strcmp(m, menu.diska) ? NULL : fopen(bak, "rb");
+	if (f) { fclose(f); state_id_ok = GameDB_CrcFile(bak, &state_id); }
+	if (!state_id_ok) state_id_ok = GameDB_CrcFile(m, &state_id);
+}
+static void state_path(int slot, char *out)
+{
+	if (state_id_ok) sprintf(out, "PROGDIR:States/%.15s.%08lX.%d.sna", state_game, state_id, slot);
+	else state_oldpath(slot, out);
+}
+static void state_find(int slot, char *out)
+{
+	FILE *f;
+	state_path(slot, out);
+	f = fopen(out, "rb");
+	if (f) fclose(f); else state_oldpath(slot, out);
 }
 #endif

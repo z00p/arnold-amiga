@@ -28,7 +28,7 @@
 #include <stdarg.h>
 
 unsigned long __stack = 256 * 1024;   /* libnix: enlarge the stack at start */
-static const char ver[] __attribute__((used)) = "$VER: Arnold 2.5 (24.12.2026) Amiga port, GPL-2.0";
+static const char ver[] __attribute__((used)) = "$VER: Arnold 2.6 (24.12.2026) Amiga port, GPL-2.0";
 
 /* ---- diagnostic log ---- */
 static FILE *logf;
@@ -2183,7 +2183,7 @@ static void bpu_fit(int next)
 	int y, need = 0, n, prev = (shown + NBUF - 1) % NBUF;
 	const unsigned char *lv;
 	UWORD val;
-	if (Sys_NoBpu || !line_lvl[next]) return;
+	if (Sys_NoBpu || !line_lvl[next]) return; BPU_FRONT
 	lv = line_lvl[next] + win_row[next];
 	for (y = 0; y < SH; y++) { int k = lv[y] ? lv[y] : 8; if (k > need) need = k; }
 	bpu_need[next] = need;

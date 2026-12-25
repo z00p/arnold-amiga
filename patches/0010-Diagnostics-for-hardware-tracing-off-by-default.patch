@@ -1,7 +1,7 @@
-From 6b4ba17dd9b07e105f23f1da26aab12c2f33a259 Mon Sep 17 00:00:00 2001
+From cf2a2658bca73c09c5e2f8022975402f8da181a2 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:58:56 +0000
-Subject: [PATCH 10/55] Diagnostics for hardware tracing (off by default)
+Date: Fri, 25 Dec 2026 19:42:51 +0000
+Subject: [PATCH 10/59] Diagnostics for hardware tracing (off by default)
 
 TRACE_HW: per-line trace of CRTC, Gate Array and ASIC writes for a chosen
 frame (used with the headless host's TRACE_AT); PAL_COUNT: palette entries in

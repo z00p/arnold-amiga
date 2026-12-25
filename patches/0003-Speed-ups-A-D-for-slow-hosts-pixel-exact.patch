@@ -1,7 +1,7 @@
-From a5c59127a986b70f8bc2599a09400b7803c4c732 Mon Sep 17 00:00:00 2001
+From 40f9e10e0311cbf33063811c326577a65a631213 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:58:53 +0000
-Subject: [PATCH 03/55] Speed-ups A-D for slow hosts (pixel-exact)
+Date: Fri, 25 Dec 2026 19:42:48 +0000
+Subject: [PATCH 03/59] Speed-ups A-D for slow hosts (pixel-exact)
 
 A: skip cells outside the visible area.  B: cache the pixel longs a cell
 draws.  C: per-column sprite mask so columns with no sprite skip the sprite

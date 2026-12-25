@@ -1365,7 +1365,7 @@ int TapeImage_GetBit(int TStatesPassed)
 			/* not quite correct for any value of t-states */
 			for (i=0; i<TStatesPassed>>2; i++)
 			{
-				/* update tape position etc */
+				TAPE_BATCH(i, TStatesPassed>>2)   /* update tape position etc */
 				TapeImage_UpdateState(4);
 			}
 		}
@@ -2395,5 +2395,34 @@ void SS_Tape(SS_IO *io)
 			SS_Fail(io, "The state is damaged (tape)");
 		else { TapeImage_HighLevelStateData = hl[h]; TapeImage_LowLevelStateData = ll[l]; }
 	}
+}
+#endif
+
+#ifndef NO_TAPEBATCH
+/* Amiga port (24 Dec 2026, 2.6): the tape moves in steps of 4 T-states. Steps that cannot end the pulse or the
+ * pause being played only add up, so up to n of them are done in one go. Returns how many were (0: none, take an
+ * ordinary step). The step that ends it is always an ordinary one, so the result is the same as step by step. */
+int TapeImage_Batch(int n)
+{
+	unsigned long k;
+	if (!TapeImage_LowLevelActive) return 0;
+	if (TapeImage_LowLevelState==TZX_STATE_BASIC_PULSE)
+	{
+		TZX_BASIC_PULSE *p = (TZX_BASIC_PULSE *)TapeImage_LowLevelStateData;
+		if (p->TStatesRemaining<=8) return 0;
+		k = (p->TStatesRemaining-1)>>2; if (k>(unsigned long)n) k = n;
+		p->TStatesRemaining -= k<<2; p->TStatesSoFar += k<<2;
+		TapeImage_UpdateCycleState(p);
+		return (int)k;
+	}
+	if (TapeImage_LowLevelState==TZX_STATE_BASIC_PAUSE)
+	{
+		TZX_BASIC_PAUSE *p = (TZX_BASIC_PAUSE *)TapeImage_LowLevelStateData;
+		if (p->TStatesRemaining<=8) return 0;
+		k = (p->TStatesRemaining-1)>>2; if (k>(unsigned long)n) k = n;
+		p->TStatesRemaining -= k<<2; p->TStatesSoFar += k<<2;
+		return (int)k;
+	}
+	return 0;
 }
 #endif

@@ -67,7 +67,8 @@ file, with the original kept once as `<name>.dsk.bak` (option "Write disks back"
 `DISKWRITE=0` to turn it off).
 
 Save states (1.4): four slots per game (Project menu, or Left Amiga + F1-F4 to save and Right
-Amiga + F1-F4 to load while playing), in `PROGDIR:States/<game>.<slot>.sna`. A state holds the
+Amiga + F1-F4 to load while playing), in `PROGDIR:States/<game>.<id>.<slot>.sna`
+(`<id>` = the game file's CRC-32, from 2.6; older states still load). A state holds the
 whole machine, and the game goes on exactly where it was, to the frame and to the sample (proved
 by an automated test that compares every frame and the sound of a resumed run with an
 uninterrupted one). The files are standard .sna v3 snapshots with an extra Arnold block (other

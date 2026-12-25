@@ -1,7 +1,7 @@
-From 345f0de46b6b9b07a5022cbbf0e96df6ea0c87a1 Mon Sep 17 00:00:00 2001
+From df47aff3d30157f336cee2a33cee425d995ab8ee Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:00 +0000
-Subject: [PATCH 20/55] Paletted renderer: keep the palette below 64 entries
+Date: Fri, 25 Dec 2026 19:42:55 +0000
+Subject: [PATCH 20/59] Paletted renderer: keep the palette below 64 entries
 
 The paletted renderer freed its palette only at 224 entries, so a Plus game's
 colours spread over the whole 0-255 range and a slow host (Amiga chunky-to-

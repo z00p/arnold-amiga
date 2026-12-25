@@ -1,7 +1,7 @@
-From 80ca8e1a9b90eb356af2c8ec23f377158f2a6cbf Mon Sep 17 00:00:00 2001
+From e7f918462b88805be83099a7736ede2dd1b4450b Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:58:59 +0000
-Subject: [PATCH 19/55] Plus: hold the interrupt request while ASIC interrupts
+Date: Fri, 25 Dec 2026 19:42:54 +0000
+Subject: [PATCH 19/59] Plus: hold the interrupt request while ASIC interrupts
  are pending; stagger DMA INTs
 
 Two Plus interrupt fixes, as CPCEC models them. (1) After acknowledging one ASIC

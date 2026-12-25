@@ -1,7 +1,7 @@
-From b98c462e25633199738e8cf815fbf2b79f242a78 Mon Sep 17 00:00:00 2001
+From 074a6b8ec7127a5277fcaf9ed86bbcc8794ecc8e Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:07 +0000
-Subject: [PATCH 38/55] Save states: save and load the whole machine exactly
+Date: Fri, 25 Dec 2026 19:43:01 +0000
+Subject: [PATCH 38/59] Save states: save and load the whole machine exactly
 
 cpc/savestate.c: SaveState_Save / SaveState_Load / SaveState_Check for a host,
 between two CPCEmulation_Run calls. The file is a standard SNA v3 (upstream's

@@ -1,7 +1,7 @@
-From 9af035f69a2f423438a5c1457659a450f8a2a885 Mon Sep 17 00:00:00 2001
+From 8b44d4295add9dcfa76388e3b380afed7a1c162c Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:58:58 +0000
-Subject: [PATCH 14/55] Paletted renderer: free the palette when it is nearly
+Date: Fri, 25 Dec 2026 19:42:53 +0000
+Subject: [PATCH 14/59] Paletted renderer: free the palette when it is nearly
  full
 
 The paletted renderer gives each new colour one of 256 host palette entries

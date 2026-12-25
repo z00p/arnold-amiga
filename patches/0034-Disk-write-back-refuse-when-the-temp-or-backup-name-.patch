@@ -1,7 +1,7 @@
-From cb901cdda6e52ac408bb06b287fcfbfe36af2635 Mon Sep 17 00:00:00 2001
+From 721803cd21963ecc00bc9d4f1dbef04c3f324aca Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:05 +0000
-Subject: [PATCH 34/55] Disk write-back: refuse when the temp or backup name
+Date: Fri, 25 Dec 2026 19:42:59 +0000
+Subject: [PATCH 34/59] Disk write-back: refuse when the temp or backup name
  would clash
 
 The write-back uses <name>.tmp, <name>.bak and <name>.old. A volume that cuts

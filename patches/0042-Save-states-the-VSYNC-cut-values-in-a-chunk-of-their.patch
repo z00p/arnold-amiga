@@ -1,7 +1,7 @@
-From 36f24265bde935c824f074968bcbb398a5f53fae Mon Sep 17 00:00:00 2001
+From 239888cdfb616ec6e30339ef5f9dbc922e65200e Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Thu, 24 Dec 2026 09:59:08 +0000
-Subject: [PATCH 42/55] Save states: the VSYNC-cut values in a chunk of their
+Date: Fri, 25 Dec 2026 19:43:02 +0000
+Subject: [PATCH 42/59] Save states: the VSYNC-cut values in a chunk of their
  own (ARNX)
 
 The previous patch stored the frame end's place on the sound grid (AudioAt,
