@@ -1,6 +1,6 @@
-From cfb80e72e36cd2cba56677ee6662327c378aaf8b Mon Sep 17 00:00:00 2001
+From 6647b500f6bd0ff08cce266b3786c4129a5256b5 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 25 Dec 2026 19:43:06 +0000
+Date: Fri, 1 Jan 2027 16:38:09 +0000
 Subject: [PATCH 53/59] Z80: carry, sign and half carry flags; the return
  address in interrupt mode 0
 

@@ -1,6 +1,6 @@
-From 6d6649c7bbabd9b6b33cfc0ccfc7c8bcca056352 Mon Sep 17 00:00:00 2001
+From 894b10cee85b607d2e5e9d53f0b09c940721bf17 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 25 Dec 2026 19:42:48 +0000
+Date: Fri, 1 Jan 2027 16:37:49 +0000
 Subject: [PATCH 02/59] render: optional hook telling the host which lines
  changed
 

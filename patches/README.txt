@@ -1,6 +1,6 @@
-Arnold for Amiga 2.6 - patch set and Amiga build
-================================================
-25 December 2026.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
+Arnold for Amiga 2.6.1 - patch set and Amiga build
+==================================================
+1 January 2027.  Arnold (c) Kevin Thacker, GPL-2.0.  Amiga port by z00p.
 
 This package holds the changes made to Arnold while porting it to 68k AmigaOS 3.x (AGA),
 as patches against the upstream source, plus a ready-to-run Amiga build.
@@ -249,6 +249,13 @@ Monitor and tape:
        (the VSYNC bit, keyboard and joystick, tape, the sound chip) now are too: a
        game polling the VSYNC bit saw it 4 NOPs late before.
 
+2.6.1 (patches 57-58 only):
+
+The RTG framework (0057) times the display's refresh by single page flips when the graphics
+driver waits for a refresh on every ScrollVPort, as Emu68's VideoCore.card 2.0 does. The old
+way, a pan there and back, took two refreshes with it and was turned down. Other drivers are
+timed as before. 0058 has the version strings. Patches 1-56 and 59 are 2.6's.
+
 2.6:
 
  0053  Z80: carry, sign and half carry flags; the return address in interrupt mode 0
@@ -347,7 +354,7 @@ Tools:
  0048  Diagnostics: interrupt check before each instruction (IOT_INT_SAMPLE, off
        by default; a test switch, it moves the HALT exit by one NOP)
  0049  RTG display framework for the AmigaOS host (src/amiga/rtgfw): rtgfw,
-       Copyright (c) 2026 Zoopster, under the MIT licence (its LICENSE file), not
+       Copyright (c) 2026 z00p, under the MIT licence (its LICENSE file), not
        the GPL; a separate work vendored from its repository (SOURCE.txt names the
        commits and the few local differences). Only the Amiga host uses it.
  0050  AmigaOS host: Arnold for Amiga (src/amiga, built with bebbo's amiga-gcc)
@@ -374,6 +381,10 @@ How it was tested
   VSYNC probes now match exactly. Over 1500 frames, patch 46 changes 9 of 81 cartridges
   (all in their sound) and patch 47 moves the timing of 62; both checked in play on
   an A1200. With NO_PRI_CLEAR and NO_PPI_IOTIME the build matches 1.8 on all 81.
+- 2.6.1: on an A1200 (PiStorm32, Emu68 26.0, VideoCore.card 2.0, Sonic GX) the refresh is found
+  at 16.64-16.67 ms; 2.6 measured 33.3 ms there and wrote its frames at once. Paula, 4832 frames,
+  and AHI, 5804 frames: none late or skipped; one sound gap on Paula, none on AHI. In WinUAE the
+  pictures are 2.6's, and without that driver the timing goes the old way.
 - 2.6: with every define above on, the program is 2.5's byte for byte but the version
   strings. 26 cartridges over 2500 frames draw the same pictures as a build with NO_E
   (per-cycle CRTC); in 2.5 four of them had wrong frames. 57 regression runs give 2.5's
@@ -425,7 +436,8 @@ Amiga build
 See amiga/Arnold/README.txt. In short: CPC 6128 Plus / GX4000 cartridges (.cpr), disks
 (.dsk, with the system cartridge's BASIC and AMSDOS) and snapshots (.sna). It needs a
 68040 or better (PiStorm/Emu68 or a 68040/68060 card) and AGA or an RTG card, with sound
-through Paula or AHI. Help opens the menu. New in 2.6: games whose
+through Paula or AHI. Help opens the menu. 2.6.1 times RTG
+frames to the refresh with VideoCore.card 2.0 as well. New in 2.6: games whose
 files have the same name keep separate save states, a state loaded from the menu leaves the
 menu open, and each frame takes a little less work. 2.3 brought: Auto-start disks
 (Power ON with a disk in drive A types RUN" or |CPM); file requesters that list only their own kind of

@@ -1,28 +1,28 @@
-From 8484c4865dd41c8df12ee43f85652ed9ec095f2a Mon Sep 17 00:00:00 2001
+From 0a130d5a857aee911b5a756b4a4847009e1ce19a Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 25 Dec 2026 19:43:08 +0000
+Date: Fri, 1 Jan 2027 16:38:11 +0000
 Subject: [PATCH 57/59] RTG display framework (rtgfw) for the AmigaOS host, MIT
  licence
 
 src/amiga/rtgfw: rtgfw, a small RTG (Picasso96 / CyberGraphX) display layer
 shared with other Amiga emulator ports: opens an RTG screen in a chosen mode
 and depth, and writes a chunky frame's changed lines into it (8-bit CLUT,
-16 and 32-bit, with optional 2x scanlines). Copyright (c) 2026 Zoopster,
+16 and 32-bit, with optional 2x scanlines). Copyright (c) 2026 z00p,
 under the MIT licence (src/amiga/rtgfw/LICENSE), not the GPL: it is a
 separate work, vendored from its own repository (SOURCE.txt names the
 commits and the few local differences). Only the AmigaOS host uses it; the core does not.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
  src/amiga/rtgfw/LICENSE             |   21 +
- src/amiga/rtgfw/SOURCE.txt          |   21 +
+ src/amiga/rtgfw/SOURCE.txt          |   24 +
  src/amiga/rtgfw/include/rtgfw_p96.h |  128 ++
  src/amiga/rtgfw/src/rtg_conv.c      |  418 ++++++
  src/amiga/rtgfw/src/rtg_conv.h      |   91 ++
  src/amiga/rtgfw/src/rtg_mode.c      |  197 +++
- src/amiga/rtgfw/src/rtgfw.c         | 2092 +++++++++++++++++++++++++++
+ src/amiga/rtgfw/src/rtgfw.c         | 2105 +++++++++++++++++++++++++++
  src/amiga/rtgfw/src/rtgfw.h         |  293 ++++
- 8 files changed, 3261 insertions(+)
+ 8 files changed, 3277 insertions(+)
  create mode 100644 src/amiga/rtgfw/LICENSE
  create mode 100644 src/amiga/rtgfw/SOURCE.txt
  create mode 100644 src/amiga/rtgfw/include/rtgfw_p96.h
@@ -34,13 +34,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 diff --git a/src/amiga/rtgfw/LICENSE b/src/amiga/rtgfw/LICENSE
 new file mode 100644
-index 0000000..771acb8
+index 0000000..b4597ca
 --- /dev/null
 +++ b/src/amiga/rtgfw/LICENSE
 @@ -0,0 +1,21 @@
 +MIT License
 +
-+Copyright (c) 2026 Zoopster
++Copyright (c) 2026 z00p
 +
 +Permission is hereby granted, free of charge, to any person obtaining a copy
 +of this software and associated documentation files (the "Software"), to deal
@@ -61,11 +61,11 @@ index 0000000..771acb8
 +SOFTWARE.
 diff --git a/src/amiga/rtgfw/SOURCE.txt b/src/amiga/rtgfw/SOURCE.txt
 new file mode 100644
-index 0000000..131ce03
+index 0000000..b5f5cac
 --- /dev/null
 +++ b/src/amiga/rtgfw/SOURCE.txt
-@@ -0,0 +1,21 @@
-+rtgfw: common RTG display framework (MIT, see LICENSE; Copyright (c) 2026 Zoopster).
+@@ -0,0 +1,24 @@
++rtgfw: common RTG display framework (MIT, see LICENSE; Copyright (c) 2026 z00p).
 +Vendored copy for Arnold for Amiga's RTG screen. Canonical source: the rtg-framework
 +repository (a separate project). Files are byte-identical copies of its src/ and include/.
 +Fix bugs there first, then copy them here again.
@@ -86,6 +86,9 @@ index 0000000..131ce03
 +anchor pan goes back above the caller: vt_present raises a pan still below the caller 25 ms
 +later (the same code as AmiC64's copy, d955a36). An anchor whose pan was raised that way is
 +left out of the phase, as its reading is the caller's present time, not the blank.
++1 Jan 2027 (Arnold 2.6.1): vt_calibrate(flip) in rtgfw.c, not yet in rtg-framework. When the
++driver waits on every ScrollVPort (Emu68's VideoCore.card 2.0), the refresh is timed by single
++page flips; a pan there and back takes two refreshes with it.
 diff --git a/src/amiga/rtgfw/include/rtgfw_p96.h b/src/amiga/rtgfw/include/rtgfw_p96.h
 new file mode 100644
 index 0000000..abeac8a
@@ -946,10 +949,10 @@ index 0000000..945a67c
 +#endif
 diff --git a/src/amiga/rtgfw/src/rtgfw.c b/src/amiga/rtgfw/src/rtgfw.c
 new file mode 100644
-index 0000000..054c9f8
+index 0000000..69e44d3
 --- /dev/null
 +++ b/src/amiga/rtgfw/src/rtgfw.c
-@@ -0,0 +1,2092 @@
+@@ -0,0 +1,2105 @@
 +/* rtgfw.c - common RTG display framework, v0 (see rtgfw.h and ../DESIGN.md).
 + *
 + * Written fresh for this framework (MIT, see ../LICENSE); not derived from
@@ -1696,6 +1699,7 @@ index 0000000..054c9f8
 +	u64 t_first;                /* E-clock of the first present not yet written */
 +	ULONG pan_back_max, pan_held, pair_max, pair_long, wait_n; u64 wait_sum, wait_max;   /* rtg17: pan back (us), back pans that waited for a blank, whole pair (us), pairs over 5 ms, present->write */
 +	ULONG mirrors;   /* rtg17: page 1 refreshed (vt_mirror) */
++	int every_pan;             /* 1 Jan 2027: the driver waits on every pan (vt_calibrate) */
 +	int pan_off, calib_tries;   /* rtg17: the anchor pan's RyOffset (0: the same place), calibrations tried */
 +	int pres_pending;   /* rtg17: a frame (not only a palette change) waits to be written */
 +	u64 t_run; ULONG held_at[8];   /* rtg17: the end of the calibration; when (ms after it) pans back waited (the first 8) */
@@ -2306,16 +2310,20 @@ index 0000000..054c9f8
 +/* 9 anchors, each 2 ms after the last blank (so the next pan waits for the next
 + * one), after one to settle. The steps must all be whole multiples (1-3) of the
 + * shortest, within 400 us: a pan may miss a blank while the board is busy (seen
-+ * on the first 8-bit screen, 27 Oct 2026). 1 if they agree. */
-+static int vt_calibrate(void)
++ * on the first 8-bit screen, 27 Oct 2026). 1 if they agree.
++ * flip 1 (1 Jan 2027, Emu68's VideoCore.card 2.0): by single pans, page about. With that driver's
++ * refresh interrupt on, every pan waits for a refresh of its own, the pan back too: the pairs came
++ * out two refreshes apart (33.3 ms at 60 Hz) and the timing was given up. Ten flips end on page 0. */
++static int vt_calibrate(int flip)
 +{
 +	u64 a[9];
 +	ULONG d[8], dmin = ~0ul, k, K = 0;
 +	int i, n = 0;
-+	vt_pan_pair();
++	V.pan_held = 0;
++	if (flip) vt_pan_flip(); else vt_pan_pair();
 +	vt_wait_until(eclock() + us_ticks(2000));
 +	for (i = 0; i < 9; i++) {
-+		a[i] = vt_pan_pair();
++		a[i] = flip ? vt_pan_flip() : vt_pan_pair();
 +		if (i < 8) vt_wait_until(a[i] + us_ticks(2000));
 +	}
 +	for (i = 0; i < 8; i++) {
@@ -2494,12 +2502,18 @@ index 0000000..054c9f8
 +	}
 +	V.go_mask = 1UL << go;
 +	V.calib_tries = 1; V.anchor_iv = 1; V.backoffs = 0;
-+	V.ok = vt_calibrate();
-+	if (!V.ok) { V.calib_tries++; V.ok = vt_calibrate(); }   /* one held-up reading (rtg17: 253 us seen) fails a calibration */
++	V.ok = vt_calibrate(0);
++	V.every_pan = V.pan_off && V.pan_held >= 8;   /* (of 10 pairs) the pan back waited too: the driver waits on every pan */
++	if (V.every_pan) {
++		V.calib_tries++; V.ok = vt_calibrate(1);
++		if (!V.ok) { V.calib_tries++; V.ok = vt_calibrate(1); }
++		V.anchor_iv = 1; V.backoffs = 0; V.flips = 0; V.pan_raised = 0; rtg_x_pan_long = 0;   /* the calibration's pans are not anchors */
++	}
++	else if (!V.ok) { V.calib_tries++; V.ok = vt_calibrate(0); }   /* one held-up reading (rtg17: 253 us seen) fails a calibration */
 +	if (!V.ok && V.pan_off == 0) {   /* no steady blank from a pan to the same place: page pans */
 +		V.pan_off = R.scr_h;
-+		V.calib_tries++; V.ok = vt_calibrate();
-+		if (!V.ok) { V.calib_tries++; V.ok = vt_calibrate(); }
++		V.calib_tries++; V.ok = vt_calibrate(0);
++		if (!V.ok) { V.calib_tries++; V.ok = vt_calibrate(0); }
 +	}
 +#ifdef RTGFW_ISSUE1
 +	/* issue #1 test (PANSTUCK=1): a failed calibration leaves the display on page 1 (the surround pen), as a
@@ -2604,12 +2618,14 @@ index 0000000..054c9f8
 +		FreeMem(t, sizeof(struct Task)); FreeMem(V.stack, VT_STACK);
 +		V.task = NULL; V.stack = NULL; V.go_mask = 0;
 +		FreeSignal(V.ack_bit); V.ack_bit = -1;
-+		logf_(0, "rtgfw: vblank timing: no steady refresh from the pans (steps%s us), plain direct writes", V.calib);
++		logf_(0, "rtgfw: vblank timing: no steady refresh from the pans (steps%s us; %s), plain direct writes", V.calib,
++		      V.every_pan ? "single page flips, the driver waits on every pan" : "pans there and back");
 +		vt_free();
 +		return 0;
 +	}
 +	V.st.pri = pri;
 +	logf_(1, "rtgfw: vblank timing: refresh %lu us (steps%s), task pri %d", (unsigned long)V.st.period_us, V.calib, pri);
++	if (V.every_pan) logf_(1, "rtgfw: vblank timing: the driver waits on every pan, timed by single page flips");
 +	return 1;
 +}
 +

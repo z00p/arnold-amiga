@@ -597,12 +597,13 @@ byte of a memory chunk in a v3 snapshot was left out when it stood for itself
 post HEAD arnold/src/cpc
 commit "Core: remaining changes" "Small changes made after the fixes above."
 
+T55=$TRAILER; TRAILER="Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"   # 2.6.1: these two changed
 post HEAD arnold/src/amiga/rtgfw
 commit "RTG display framework (rtgfw) for the AmigaOS host, MIT licence" \
 "src/amiga/rtgfw: rtgfw, a small RTG (Picasso96 / CyberGraphX) display layer
 shared with other Amiga emulator ports: opens an RTG screen in a chosen mode
 and depth, and writes a chunky frame's changed lines into it (8-bit CLUT,
-16 and 32-bit, with optional 2x scanlines). Copyright (c) 2026 Zoopster,
+16 and 32-bit, with optional 2x scanlines). Copyright (c) 2026 z00p,
 under the MIT licence (src/amiga/rtgfw/LICENSE), not the GPL: it is a
 separate work, vendored from its own repository (SOURCE.txt names the
 commits and the few local differences). Only the AmigaOS host uses it; the core does not."
@@ -618,6 +619,7 @@ per-game settings and a game settings database (Games.db), Workbench icons
 and presets, screenshots, key scripts for test runs). Built with bebbo's
 amiga-gcc (-noixemul): see src/amiga/Makefile."
 
+TRAILER=$T55
 post HEAD arnold/src/headless
 commit "Headless test host" \
 "src/headless: runs the core without a display (renders N frames to a buffer,

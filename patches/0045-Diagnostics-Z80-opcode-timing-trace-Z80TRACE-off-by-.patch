@@ -1,6 +1,6 @@
-From 8f9082713a2e04dfe0b0e80d21030fcf59f07174 Mon Sep 17 00:00:00 2001
+From d161fa6e16b4572cae4a0718d72c2d729472ed6d Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 25 Dec 2026 19:43:03 +0000
+Date: Fri, 1 Jan 2027 16:38:06 +0000
 Subject: [PATCH 45/59] Diagnostics: Z80 opcode-timing trace (Z80TRACE; off by
  default)
 

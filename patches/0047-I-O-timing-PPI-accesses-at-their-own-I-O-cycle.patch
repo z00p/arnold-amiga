@@ -1,6 +1,6 @@
-From 10c81adf67894ec79eb47074ef014f6960467079 Mon Sep 17 00:00:00 2001
+From b99ec8103cd23d322c192f823b2c00612f50a421 Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 25 Dec 2026 19:43:04 +0000
+Date: Fri, 1 Jan 2027 16:38:07 +0000
 Subject: [PATCH 47/59] I/O timing: PPI accesses at their own I/O cycle
 
 Only CRTC writes were timed at the cycle of the OUT; every other port was

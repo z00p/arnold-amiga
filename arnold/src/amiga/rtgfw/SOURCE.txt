@@ -1,4 +1,4 @@
-rtgfw: common RTG display framework (MIT, see LICENSE; Copyright (c) 2026 Zoopster).
+rtgfw: common RTG display framework (MIT, see LICENSE; Copyright (c) 2026 z00p).
 Vendored copy for Arnold for Amiga's RTG screen. Canonical source: the rtg-framework
 repository (a separate project). Files are byte-identical copies of its src/ and include/.
 Fix bugs there first, then copy them here again.
@@ -19,3 +19,6 @@ line 1245, rtgfw.h line 1); comments only, the objects are unchanged.
 anchor pan goes back above the caller: vt_present raises a pan still below the caller 25 ms
 later (the same code as AmiC64's copy, d955a36). An anchor whose pan was raised that way is
 left out of the phase, as its reading is the caller's present time, not the blank.
+1 Jan 2027 (Arnold 2.6.1): vt_calibrate(flip) in rtgfw.c, not yet in rtg-framework. When the
+driver waits on every ScrollVPort (Emu68's VideoCore.card 2.0), the refresh is timed by single
+page flips; a pan there and back takes two refreshes with it.

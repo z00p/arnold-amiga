@@ -1,6 +1,6 @@
-From 8b44d4295add9dcfa76388e3b380afed7a1c162c Mon Sep 17 00:00:00 2001
+From b7314119021fbb6eddb207437037d51a23976fab Mon Sep 17 00:00:00 2001
 From: z00p <4281321+z00p@users.noreply.github.com>
-Date: Fri, 25 Dec 2026 19:42:53 +0000
+Date: Fri, 1 Jan 2027 16:37:54 +0000
 Subject: [PATCH 14/59] Paletted renderer: free the palette when it is nearly
  full
 
